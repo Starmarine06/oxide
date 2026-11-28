@@ -217,6 +217,12 @@ pub fn all() -> Vec<std::sync::Arc<dyn Plugin>> {
         ),
         page_plugin!("album-actions", "Album actions", "Like, dislike or clear every song on an album or playlist"),
         page_plugin!("sponsorblock", "SponsorBlock", "Skip intros, outros and talking in music videos"),
+        page_plugin!(
+            "record-player",
+            "Record player",
+            "Show the artwork as a spinning record on a turntable, online and offline",
+            prelude = "../../../dist/record.js",
+        ),
     ];
     list.into_iter().map(|p| std::sync::Arc::new(p) as std::sync::Arc<dyn Plugin>).collect()
 }

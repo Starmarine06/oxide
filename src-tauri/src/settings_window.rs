@@ -55,7 +55,7 @@ pub fn settings_get(app: AppHandle) -> Value {
 }
 
 /// Change one overlay setting: `part` (with `id` and a bool), `clickThrough`
-/// (bool), `viz` (the whole visualizer look), `colors` (text and progress) or
+/// (bool), `record` (bool), `shortcut` (text), `viz` (the whole visualizer look), `colors` (text and progress) or
 /// `opacity` (how see-through each part is).
 #[tauri::command]
 pub fn settings_set(app: AppHandle, key: String, id: Option<String>, value: Value) -> Result<(), String> {
@@ -65,6 +65,8 @@ pub fn settings_set(app: AppHandle, key: String, id: Option<String>, value: Valu
             overlay::set_part(&app, &id, value.as_bool().ok_or("expected true or false")?);
         }
         "clickThrough" => overlay::set_click_through(&app, value.as_bool().ok_or("expected true or false")?),
+        "shortcut" => overlay::set_shortcut(&app, value.as_str().ok_or("expected text")?)?,
+        "record" => overlay::set_record(&app, value.as_bool().ok_or("expected true or false")?),
         "viz" => {
             let viz: VizSettings = serde_json::from_value(value).map_err(|e| e.to_string())?;
             overlay::set_viz(&app, viz);

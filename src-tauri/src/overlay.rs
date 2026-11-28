@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::webview::PageLoadEvent;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::config::{ConfigStore, LayoutBox, OverlaySettings, PartColors, PartOpacity, Rect, VizSettings};
@@ -94,12 +95,67 @@ pub fn toggle(app: &AppHandle) {
     }
 }
 
+/// At startup: bind the shortcut, and show the display if it was showing
+/// when Oxide was last closed.
+pub fn restore(app: &AppHandle) {
+    let s = settings(app);
+    if let Err(e) = bind(app, &s.shortcut) {
+        log::warn!("on-screen display shortcut {}: {e}", s.shortcut);
+    }
+    if s.open {
+        open(app);
+    }
+}
+
+/// Remember whether it's showing. Quitting doesn't go through `close`, so
+/// this stays as the listener left it.
+fn remember_open(app: &AppHandle, open: bool) {
+    app.state::<ConfigStore>().update(|c| c.overlay.open = open);
+}
+
+/// The shortcut currently registered for showing and hiding.
+static SHORTCUT: Mutex<Option<Shortcut>> = Mutex::new(None);
+
+pub fn is_toggle_shortcut(shortcut: &Shortcut) -> bool {
+    SHORTCUT.lock().unwrap().is_some_and(|s| s.id() == shortcut.id())
+}
+
+/// Register `text` as the shortcut, replacing the old one; empty removes it.
+/// On failure the old one stays.
+fn bind(app: &AppHandle, text: &str) -> Result<(), String> {
+    let new = match text.trim() {
+        "" => None,
+        t => Some(t.parse::<Shortcut>().map_err(|_| "That shortcut isn't valid.".to_string())?),
+    };
+    let mut current = SHORTCUT.lock().unwrap();
+    if *current == new {
+        return Ok(());
+    }
+    let keys = app.global_shortcut();
+    if let Some(s) = new {
+        keys.register(s).map_err(|_| "Another app or shortcut is already using that.".to_string())?;
+    }
+    if let Some(old) = current.take() {
+        let _ = keys.unregister(old);
+    }
+    *current = new;
+    Ok(())
+}
+
+/// A new shortcut from the Settings window.
+pub fn set_shortcut(app: &AppHandle, text: &str) -> Result<(), String> {
+    bind(app, text)?;
+    change(app, |s| s.shortcut = text.trim().to_string());
+    Ok(())
+}
+
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(LABEL)
 }
 
 fn open(app: &AppHandle) {
     OPEN.store(true, Ordering::SeqCst);
+    remember_open(app, true);
     menus_changed(app);
     // Built off the main thread: creating a WebView2 window from a menu or
     // taskbar handler on the main thread can deadlock on Windows.
@@ -119,6 +175,7 @@ fn open(app: &AppHandle) {
 fn close(app: &AppHandle) {
     OPEN.store(false, Ordering::SeqCst);
     EDITING.store(false, Ordering::SeqCst);
+    remember_open(app, false);
     menus_changed(app);
     if let Some(w) = window(app) {
         let _ = w.destroy();
@@ -151,12 +208,15 @@ pub fn handle_menu(app: &AppHandle, id: &str) -> bool {
         "click-through" => change(app, |s| s.click_through = !s.click_through),
         "edit" => set_editing(app, !is_editing()),
         "reset-layout" => change(app, |s| s.layout = None),
+        "record" => set_record(app, !settings(app).record_cover),
         "settings" => crate::settings_window::open(app),
         _ => {
             if let Some(preset) = rest.strip_prefix("pos:") {
                 if PRESETS.iter().any(|(p, _)| *p == preset) {
                     place_preset(app, preset);
                 }
+            } else if let Some(name) = rest.strip_prefix("mon:") {
+                set_monitor(app, name);
             } else if let Some(part) = rest.strip_prefix("show:") {
                 change(app, |s| {
                     if let Some(flag) = part_flag(s, part) {
@@ -190,6 +250,79 @@ fn change(app: &AppHandle, f: impl FnOnce(&mut OverlaySettings)) {
     app.state::<ConfigStore>().update(|c| f(&mut c.overlay));
     menus_changed(app);
     apply(app);
+}
+
+/// Record player look on or off; turning it on also shows the cover.
+pub fn set_record(app: &AppHandle, on: bool) {
+    change(app, |s| {
+        s.record_cover = on;
+        s.show_cover |= on;
+    });
+}
+
+/// The connected screens, as (name, menu label).
+pub fn monitors(app: &AppHandle) -> Vec<(String, String)> {
+    let primary = app.primary_monitor().ok().flatten().and_then(|m| m.name().cloned());
+    app.available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| {
+            let name = m.name()?.clone();
+            let size = m.size();
+            let main = if primary.as_ref() == Some(&name) { ", main" } else { "" };
+            Some((name, format!("Display {} ({}\u{00D7}{}{main})", i + 1, size.width, size.height)))
+        })
+        .collect()
+}
+
+/// The chosen screen, if one is chosen and it's connected.
+fn chosen_monitor(app: &AppHandle) -> Option<tauri::Monitor> {
+    let name = settings(app).monitor?;
+    app.available_monitors().ok()?.into_iter().find(|m| m.name() == Some(&name))
+}
+
+/// Move the overlay to another screen ("" is automatic). The automatic
+/// layout's spot goes to the same relative place there; a hand-made layout is
+/// in screen fractions, so it carries over as it is.
+fn set_monitor(app: &AppHandle, name: &str) {
+    let old = areas(app);
+    let name = (!name.is_empty()).then(|| name.to_string());
+    app.state::<ConfigStore>().update(|c| c.overlay.monitor = name);
+    if let (Some(old), Some(m)) = (old, chosen_monitor(app)) {
+        let new = areas_of(&m);
+        app.state::<ConfigStore>().update(|c| {
+            let o = &mut c.overlay;
+            if let Some(r) = o.rect {
+                o.rect = Some(match o.preset.as_deref() {
+                    Some(preset) => preset_rect(new.work, preset, r.height).0,
+                    None => move_rect(r, old.screen, new.screen),
+                });
+            }
+        });
+    }
+    if let (Some(w), Some(m)) = (window(app), chosen_monitor(app)) {
+        cover_monitor(&w, &m);
+    }
+    menus_changed(app);
+    apply(app);
+}
+
+/// The same relative spot on another screen, kept on it.
+fn move_rect(r: Rect, from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)) -> Rect {
+    let width = r.width.min(to.2);
+    let height = r.height.min(to.3);
+    let x = to.0 + ((r.x - from.0) / from.2 * to.2).clamp(0.0, to.2 - width);
+    let y = to.1 + ((r.y - from.1) / from.3 * to.3).clamp(0.0, to.3 - height);
+    Rect { x, y, width, height }
+}
+
+/// Stretch the window over a whole screen. In physical pixels, which stay
+/// right when the screens are scaled differently; sized again after the
+/// move, since crossing to another scale resizes the window.
+fn cover_monitor(w: &WebviewWindow, m: &tauri::Monitor) {
+    let _ = w.set_position(*m.position());
+    let _ = w.set_size(*m.size());
 }
 
 /// Start or finish edit mode, opening the overlay if needed.
@@ -383,11 +516,11 @@ fn areas_of(m: &tauri::Monitor) -> Areas {
     Areas { screen: (pos.x, pos.y, size.width, size.height), work: (wpos.x, wpos.y, wsize.width, wsize.height) }
 }
 
-/// The areas of the screen the overlay is on, else the main window's, else
+/// The areas of the chosen screen, else of the screen the overlay is on, else the main window's, else
 /// the primary screen.
 fn areas(app: &AppHandle) -> Option<Areas> {
-    let monitor = window(app)
-        .and_then(|w| w.current_monitor().ok().flatten())
+    let monitor = chosen_monitor(app)
+        .or_else(|| window(app).and_then(|w| w.current_monitor().ok().flatten()))
         .or_else(|| crate::window::main_window(app).and_then(|w| w.current_monitor().ok().flatten()))
         .or_else(|| app.primary_monitor().ok().flatten())?;
     Some(areas_of(&monitor))
@@ -516,8 +649,12 @@ fn upgrade_layout(app: &AppHandle, areas: Areas) {
     });
 }
 
-/// The screen the overlay was on (its saved spot), else the main window's.
-fn target_areas(app: &AppHandle) -> Areas {
+/// The chosen screen, else the one the overlay was on (its saved spot), else
+/// the main window's.
+fn target_monitor(app: &AppHandle) -> Option<tauri::Monitor> {
+    if let Some(m) = chosen_monitor(app) {
+        return Some(m);
+    }
     let s = settings(app);
     let monitors = app.available_monitors().unwrap_or_default();
     let saved = s.rect.and_then(|r| {
@@ -529,17 +666,14 @@ fn target_areas(app: &AppHandle) -> Areas {
             cx >= pos.x && cx <= pos.x + size.width && cy >= pos.y && cy <= pos.y + size.height
         })
     });
-    let monitor = saved
+    saved
         .or_else(|| crate::window::main_window(app).and_then(|w| w.current_monitor().ok().flatten()))
-        .or_else(|| app.primary_monitor().ok().flatten());
-    match monitor {
-        Some(m) => areas_of(&m),
-        None => Areas { screen: (0.0, 0.0, 1280.0, 720.0), work: (0.0, 0.0, 1280.0, 720.0) },
-    }
+        .or_else(|| app.primary_monitor().ok().flatten())
 }
 
 fn build(app: &AppHandle) -> tauri::Result<()> {
-    let areas = target_areas(app);
+    let monitor = target_monitor(app);
+    let areas = monitor.as_ref().map(areas_of).unwrap_or(Areas { screen: (0.0, 0.0, 1280.0, 720.0), work: (0.0, 0.0, 1280.0, 720.0) });
     upgrade_layout(app, areas);
     // The whole screen, taskbar strip included.
     let (x, y, width, height) = areas.screen;
@@ -570,6 +704,9 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     win.set_ignore_cursor_events(true)?;
     let _ = win.set_size(LogicalSize::new(width, height));
     let _ = win.set_position(LogicalPosition::new(x, y));
+    if let Some(m) = &monitor {
+        cover_monitor(&win, m);
+    }
     win.show()?;
     update_passing(app);
     watch_cursor(app.clone());
@@ -592,7 +729,10 @@ fn push_settings(app: &AppHandle, s: &OverlaySettings) {
     // Where the automatic layout goes, relative to the window (the screen).
     if let Some(areas) = areas(app) {
         let rect = s.rect.unwrap_or_else(|| preset_rect(areas.work, s.preset.as_deref().unwrap_or("bottom"), DEFAULT_HEIGHT).0);
-        value["group"] = json!({ "x": rect.x - areas.screen.0, "y": rect.y - areas.screen.1, "w": rect.width, "h": rect.height });
+        // Kept on the screen even if the spot was saved on one that's gone.
+        let x = (rect.x - areas.screen.0).clamp(0.0, (areas.screen.2 - rect.width).max(0.0));
+        let y = (rect.y - areas.screen.1).clamp(0.0, (areas.screen.3 - rect.height).max(0.0));
+        value["group"] = json!({ "x": x, "y": y, "w": rect.width, "h": rect.height });
     }
     eval(app, &format!("window.oxide && oxide.settings({value});"));
 }
@@ -608,6 +748,7 @@ pub fn settings_view(app: &AppHandle) -> Value {
         "settings": shown,
         "open": is_open(),
         "editing": is_editing(),
+        "monitors": monitors(app).into_iter().map(|(id, label)| json!({ "id": id, "label": label })).collect::<Vec<_>>(),
         "presets": PRESETS.iter().map(|(id, label)| json!({ "id": id, "label": label })).collect::<Vec<_>>(),
         "parts": PARTS.iter().map(|(id, label)| json!({ "id": id, "label": label })).collect::<Vec<_>>(),
     })
@@ -743,6 +884,8 @@ pub fn page_switched(app: &AppHandle) {
     *LOADED.lock().unwrap() = None;
     if is_open() {
         push_lyrics(app, &json!({}));
+        // Nothing is playing until the new page says so.
+        eval(app, "window.oxide && oxide.sync(0, true, 0, 0);");
         if let Some(song) = app.state::<PlayerState>().current_live() {
             push_clock(app, &song);
         }
@@ -872,6 +1015,17 @@ mod tests {
         shift_layout(&mut l, "bottom", areas);
         let bottom_px = (l["lyrics"].y + l["lyrics"].h) * 864.0;
         assert!((bottom_px - (816.0 - MARGIN)).abs() < 1e-6, "{bottom_px}");
+    }
+
+    #[test]
+    fn spots_move_to_the_same_place_on_another_screen() {
+        let from = (0.0, 0.0, 1000.0, 500.0);
+        let to = (1000.0, 0.0, 2000.0, 1000.0);
+        let r = move_rect(Rect { x: 500.0, y: 250.0, width: 300.0, height: 100.0 }, from, to);
+        assert_eq!((r.x, r.y, r.width, r.height), (2000.0, 500.0, 300.0, 100.0));
+        // Onto a smaller screen it stays on the screen.
+        let r = move_rect(Rect { x: 2700.0, y: 900.0, width: 1200.0, height: 100.0 }, to, from);
+        assert_eq!((r.x, r.y, r.width, r.height), (0.0, 400.0, 1000.0, 100.0));
     }
 
     #[test]

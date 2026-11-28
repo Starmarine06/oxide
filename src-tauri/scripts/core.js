@@ -162,6 +162,8 @@
   };
 
   const command = (name, arg) => {
+    // Media keys and the tray count as the listener asking to play.
+    if (['play', 'toggle', 'next', 'previous', 'navigate'].includes(name)) release();
     if (commands[name]) {
       try { commands[name](arg); } catch (e) { console.error('[oxide] command', name, e); }
     } else {
@@ -244,12 +246,25 @@
     };
     apply();
   }
+  // A song that was paused before the switch stays paused (?oxide_paused=1):
+  // YouTube Music starts a watch page by itself, so stop it until the
+  // listener does something.
+  let holdPaused = params.get('oxide_paused') === '1';
+  const release = () => { holdPaused = false; };
+  if (holdPaused) {
+    const hold = (e) => { if (holdPaused && e.target instanceof HTMLMediaElement) e.target.pause(); };
+    document.addEventListener('play', hold, true);
+    document.addEventListener('playing', hold, true);
+    document.addEventListener('pointerdown', release, true);
+    document.addEventListener('keydown', release, true);
+  }
   if (resumeAt > 0) {
     const until = Date.now() + 30000;
     const resume = () => {
       if (duration() > 0) {
         seekTo(resumeAt);
-        playerApi()?.playVideo?.();
+        if (holdPaused) playerApi()?.pauseVideo?.();
+        else playerApi()?.playVideo?.();
         return;
       }
       if (Date.now() < until) setTimeout(resume, 500);

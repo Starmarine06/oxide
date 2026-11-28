@@ -161,6 +161,8 @@ fn overlay_menu(app: &AppHandle) -> Value {
         check("ovl:toggle", "Show on screen", crate::overlay::is_open()),
         check("ovl:click-through", "Click-through", s.click_through),
         submenu("Position", positions),
+        submenu("Display", displays(app, &s)),
+        check("ovl:record", "Record player cover", s.record_cover),
         check("ovl:edit", "Edit layout", crate::overlay::is_editing()),
         item("ovl:reset-layout", "Reset layout", None),
         item("ovl:settings", "More settings…", None),
@@ -172,6 +174,15 @@ fn overlay_menu(app: &AppHandle) -> Value {
         items.push(check(&format!("ovl:show:{id}"), label, on));
     }
     submenu("On-screen display", items)
+}
+
+/// Which screen the on-screen display goes on.
+fn displays(app: &AppHandle, s: &crate::config::OverlaySettings) -> Vec<Value> {
+    let mut items = vec![radio("ovl:mon:", "Automatic", s.monitor.is_none())];
+    for (id, label) in crate::overlay::monitors(app) {
+        items.push(radio(&format!("ovl:mon:{id}"), &label, s.monitor.as_deref() == Some(id.as_str())));
+    }
+    items
 }
 
 /// Send the new menu model to the title bar.
@@ -236,7 +247,7 @@ pub fn handle(app: &AppHandle, id: &str) {
         "tray:show" => window::show(app),
         "app:offline" | "tray:offline" => {
             window::show(app);
-            crate::library::show_offline(app);
+            crate::library::show_offline(app, false);
         }
         "tray:lyrics" => crate::overlay::toggle(app),
         "opt:hide_to_tray" => toggle_option(app, |o| &mut o.hide_to_tray),

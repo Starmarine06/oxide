@@ -203,6 +203,14 @@ pub struct OverlaySettings {
     /// resized and has its own buttons.
     pub click_through: bool,
     pub show_cover: bool,
+    /// The cover is drawn as a record spinning on a turntable.
+    pub record_cover: bool,
+    /// It was showing when last left, so it opens again at the next start.
+    pub open: bool,
+    /// System-wide shortcut that shows and hides it; empty for none.
+    pub shortcut: String,
+    /// Name of the screen to show on; None picks it automatically.
+    pub monitor: Option<String>,
     pub show_title: bool,
     /// The artist, as its own part. Settings from before it was split from
     /// the title have none; it then follows `show_title`.
@@ -243,6 +251,10 @@ impl Default for OverlaySettings {
         Self {
             click_through: true,
             show_cover: false,
+            record_cover: false,
+            monitor: None,
+            open: false,
+            shortcut: "Ctrl+Alt+O".into(),
             show_title: false,
             show_artist: None,
             show_lyrics: true,

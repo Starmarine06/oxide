@@ -185,6 +185,18 @@
   .cover { width: 152px; height: 152px; border-radius: 3px; overflow: hidden; background: color-mix(in oklab, var(--album) 70%, var(--ground)); box-shadow: 0 18px 40px -18px rgba(0,0,0,.7), 0 2px 6px rgba(0,0,0,.35); }
   .cover img { width: 100%; height: 100%; object-fit: cover; }
   .cover .art-blank { font-size: var(--step-6); }
+  .record .credits { grid-template-columns: 232px minmax(0, 1fr); }
+  .record .cover { width: 232px; height: 232px; background: none; border-radius: 0; overflow: visible; box-shadow: none; }
+  .record .cover > .oxr { filter: drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
+  /* Record view: the turntable fills the window, above the controls. */
+  .stage { position: fixed; left: 0; right: 0; top: 32px; bottom: 76px; z-index: 5; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 18px; padding: 28px 24px 20px; text-align: center;
+    background: radial-gradient(120% 90% at 50% 35%, color-mix(in oklab, var(--album) 42%, var(--ground)), var(--ground) 75%); }
+  .stage-deck { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; container-type: size; }
+  .stage-deck > .oxr { width: min(100cqw, 100cqh); filter: drop-shadow(0 24px 40px rgba(0,0,0,.6)); }
+  .stage-deck .art-blank { font-size: 8cqh; }
+  .stage h2 { margin: 0 0 6px; font-size: var(--step-5); line-height: 1.15; font-weight: 800; letter-spacing: -.015em; overflow-wrap: anywhere; }
+  .stage .by { color: var(--ink-2); }
+  .stage-close { position: absolute; top: 14px; right: 14px; }
   .credits h2 { margin: 0 0 10px; font-size: var(--step-6); line-height: 1.05; font-weight: 800; letter-spacing: -.025em; text-wrap: balance; overflow-wrap: anywhere; }
   .credits .by { color: var(--ink); font-size: var(--step-2); }
   .credits .album { margin-top: 4px; color: var(--ink-2); font-size: var(--step-2); }
@@ -244,6 +256,8 @@
     .now-inner { padding: 28px 28px 0; }
     .credits { grid-template-columns: 104px minmax(0, 1fr); gap: 18px; }
     .cover { width: 104px; height: 104px; }
+    .record .credits { grid-template-columns: 160px minmax(0, 1fr); }
+    .record .cover { width: 160px; height: 160px; }
     .credits h2, .view h1 { font-size: var(--step-5); }
     .volume, .time { display: none; }
   }
@@ -297,7 +311,7 @@
   <section class="view now" id="now" aria-label="Now playing" hidden>
     <div class="now-inner">
       <header class="credits">
-        <div class="cover" id="cover" aria-hidden="true"></div>
+        <div class="cover" id="cover"></div>
         <div>
           <h2 id="title">Nothing playing</h2>
           <div class="by caps" id="by">Pick a song from your downloads</div>
@@ -309,6 +323,15 @@
     </div>
   </section>
 </main>
+
+<section class="stage" id="stage" aria-label="Record player" hidden>
+  <button class="btn stage-close" id="stageClose" title="Close record view (Esc)"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button>
+  <div class="stage-deck" id="stageDeck"></div>
+  <div>
+    <h2 id="stageTitle">Nothing playing</h2>
+    <div class="by caps" id="stageBy">Press play to put a record on</div>
+  </div>
+</section>
 
 <footer class="transport">
   <div class="progress" title="Seek">
@@ -329,6 +352,7 @@
       <button class="btn" id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5.5v13z"/></svg></button>
       <button class="btn play" id="play" title="Play (Space)"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5.2v13.6L19 12z"/></svg></button>
       <button class="btn" id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM14.5 12 5 18.5v-13z"/></svg></button>
+      <button class="btn" id="vinylBtn" title="Record view (V)" aria-pressed="false"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm0 1.8a7.7 7.7 0 1 0 0 15.4 7.7 7.7 0 0 0 0-15.4zm0 4.2a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 2.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg></button>
       <button class="btn" id="lyricsBtn" title="Lyrics (Ctrl+L)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h11v2H4zm0 4h11v2H4zm0 4h7v2H4zm12.5-8H21v2h-2.5v8.5a2.5 2.5 0 1 1-2-2.45z"/></svg></button>
     </div>
     <span class="time num" id="total">0:00</span>
@@ -339,6 +363,7 @@
   </div>
 </footer>
 
+<script src="record.js"></script>
 <script>
 (function () {
   const ipc = window.__TAURI_INTERNALS__;
@@ -428,6 +453,9 @@
   let lineIdx = -1;
 
   const current = () => (pos >= 0 ? byId.get(queue[pos]) : null);
+  // Something has been played (or carried over) this time round. A song only
+  // brought back from last time doesn't count.
+  let engaged = false;
 
   // ---- library -------------------------------------------------------------
   async function loadLibrary() {
@@ -456,6 +484,8 @@
 
   // ---- views ---------------------------------------------------------------
   function show(next, remember = true) {
+    // Going anywhere leaves the record view.
+    if (stageOpen()) setStage(false);
     if (remember && (view.name !== next.name || view.id !== next.id)) history.push(view);
     view = next;
     $('main').style.removeProperty('--wash');
@@ -647,7 +677,7 @@
   }
 
   // ---- playback ------------------------------------------------------------
-  function playList(ids, start, shuffled) {
+  function playList(ids, start, shuffled, play = true) {
     queue = ids.slice();
     if (shuffled) {
       for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
@@ -655,17 +685,21 @@
     }
     shuffle = shuffled || shuffle;
     $('shuffle').setAttribute('aria-pressed', String(shuffle));
-    playAt(start);
+    playAt(start, play);
+    const vinyl = stageOpen();
     show({ name: 'now' });
+    if (vinyl) setStage(true);
   }
 
-  function playAt(p) {
+  function playAt(p, play = true) {
     if (p < 0 || p >= queue.length) return;
     pos = p;
     const t = current();
     audio.src = t.src;
-    audio.play().catch((e) => console.error(e));
+    // A song that was paused is loaded without ever starting.
+    if (play) audio.play().catch((e) => console.error(e));
     showSong(t);
+    playIcon();
     markPlaying();
     loadLyrics(t);
     report();
@@ -673,7 +707,8 @@
 
   function showSong(t) {
     document.documentElement.style.setProperty('--album', t.color || fallbackColor(t.artist + t.title));
-    $('cover').replaceChildren(art(t));
+    showCover(t);
+    if (stageOpen()) fillStage();
     $('title').textContent = t.title;
     $('by').textContent = t.artist || 'Unknown artist';
     $('album').textContent = t.album && t.album !== t.title ? t.album : '';
@@ -684,6 +719,49 @@
     $('miniArtist').textContent = t.artist;
     $('mini').disabled = false;
     document.title = `${t.title} · ${t.artist}`;
+  }
+
+  // The "Record player" plugin (Plugins menu) draws the cover as a spinning
+  // record here too. The app sends the settings through __pear.setConfig.
+  let record = !!window.__PEAR_CONFIG__?.plugins?.['record-player']?.enabled;
+  const recordStyle = document.createElement('style');
+  recordStyle.textContent = window.oxideRecord.css;
+  document.head.prepend(recordStyle);
+  function showCover(t) {
+    $('now').classList.toggle('record', record);
+    if (!t) return;
+    $('cover').replaceChildren(record ? window.oxideRecord.build(art(t), recordControls) : art(t));
+    spin();
+  }
+  const spin = () => {
+    const progress = audio.duration > 0 ? audio.currentTime / audio.duration : 0;
+    for (const deck of document.querySelectorAll('.oxr')) window.oxideRecord.set(deck, !audio.paused, progress);
+  };
+  // What playing the record by hand does.
+  const recordControls = {
+    toggle: () => toggle(),
+    play: () => { if (pos < 0) toggle(); else audio.play(); },
+    pause: () => audio.pause(),
+    next: () => next(),
+    previous: () => previous(),
+    seekBy: (d) => seek(audio.currentTime + d),
+    seekTo: (f) => seek(f * audio.duration),
+  };
+  // The record view: only the turntable and the song, no lyrics or library.
+  const stageOpen = () => !$('stage').hidden;
+  function fillStage() {
+    const t = current();
+    $('stageDeck').replaceChildren(window.oxideRecord.build(t ? art(t) : null, recordControls));
+    $('stageTitle').textContent = t ? t.title : 'Nothing playing';
+    $('stageBy').textContent = t ? t.artist || 'Unknown artist' : 'Press play to put a record on';
+    // A frame later, so the arm is seen coming down.
+    requestAnimationFrame(() => requestAnimationFrame(spin));
+  }
+  function setStage(on) {
+    $('stage').hidden = !on;
+    $('vinylBtn').setAttribute('aria-pressed', String(on));
+    store.set('oxide-offline-vinyl', on);
+    if (on) fillStage(); else $('stageDeck').replaceChildren();
   }
 
   const next = () => { if (queue.length) playAt(pos + 1 < queue.length ? pos + 1 : 0); };
@@ -724,7 +802,7 @@
   const goOnline = () => {
     const t = current();
     const args = { volume: Math.round(level * 100), muted: audio.muted };
-    if (t) Object.assign(args, { videoId: t.videoId, time: audio.currentTime || 0 });
+    if (t && engaged) Object.assign(args, { videoId: t.videoId, time: audio.currentTime || 0, paused: audio.paused });
     invoke('go_online', args).catch(() => { location.href = 'https://music.youtube.com/'; });
   };
 
@@ -786,15 +864,40 @@
     const ids = list ? list.tracks.filter((x) => byId.has(x)) : tracks.map((t) => t.videoId);
     const at = Math.max(0, Number(q.get('t')) || 0);
     const play = q.get('play') === '1';
-    playList(ids, ids.indexOf(id), false);
+    playList(ids, ids.indexOf(id), false, play);
     audio.currentTime = at;
-    if (!play) audio.pause();
+    engaged = true;
   }
-  // Called by the app when YouTube Music can be reached again. Nothing
-  // played yet: go straight back. Otherwise don't pull the listener out of
-  // their queue; just say the connection is back.
-  window.oxideBackOnline = () => {
-    if (!current()) return goOnline();
+
+  // ---- last played ---------------------------------------------------------
+  // The song, the place in it and the queue, kept for the next time.
+  const LAST = 'oxide-offline-last';
+  function saveLast() {
+    const t = current();
+    if (t) store.set(LAST, { id: t.videoId, time: Math.floor(audio.currentTime || 0), queue });
+  }
+  // Put it back, paused, without leaving the page that's showing.
+  function restoreLast() {
+    const last = store.get(LAST, null);
+    if (current() || !last || !byId.has(last.id)) return;
+    queue = (Array.isArray(last.queue) ? last.queue : []).filter((id) => byId.has(id));
+    if (!queue.includes(last.id)) queue = [last.id];
+    pos = queue.indexOf(last.id);
+    const t = current();
+    audio.src = t.src;
+    audio.currentTime = Number(last.time) || 0;
+    showSong(t);
+    playIcon();
+    markPlaying();
+    loadLyrics(t);
+    if (view.name === 'home') renderHome();
+  }
+  // Called by the app when YouTube Music can be reached again. If the lost
+  // connection brought the listener here (`auto`) and nothing has played yet,
+  // go straight back. If they chose offline mode, or have a queue, stay and
+  // just say the connection is back.
+  window.oxideBackOnline = (auto) => {
+    if (auto && !engaged) return goOnline();
     const status = document.querySelector('.offline');
     if (status.classList.contains('back')) return;
     status.classList.add('back');
@@ -802,8 +905,10 @@
   };
 
   audio.addEventListener('ended', next);
-  audio.addEventListener('play', () => { playIcon(); markPlaying(); report(); });
-  audio.addEventListener('pause', () => { playIcon(); markPlaying(); report(); });
+  audio.addEventListener('timeupdate', spin);
+  for (const ev of ['timeupdate', 'pause', 'seeked']) audio.addEventListener(ev, saveLast);
+  audio.addEventListener('play', () => { engaged = true; saveLast(); playIcon(); markPlaying(); spin(); report(); });
+  audio.addEventListener('pause', () => { playIcon(); markPlaying(); spin(); report(); });
   audio.addEventListener('seeked', () => { lineIdx = -1; tick(); report(); });
   audio.addEventListener('loadedmetadata', () => { tick(); report(); });
   audio.addEventListener('error', () => {
@@ -912,7 +1017,13 @@
   $('next').addEventListener('click', next);
   $('prev').addEventListener('click', previous);
   $('mini').addEventListener('click', () => show({ name: 'now' }));
-  $('lyricsBtn').addEventListener('click', () => (view.name === 'now' ? back() : show({ name: 'now' })));
+  $('lyricsBtn').addEventListener('click', () => {
+    if (stageOpen()) { setStage(false); show({ name: 'now' }); }
+    else if (view.name === 'now') back();
+    else show({ name: 'now' });
+  });
+  $('vinylBtn').addEventListener('click', () => setStage(!stageOpen()));
+  $('stageClose').addEventListener('click', () => setStage(false));
   $('shuffle').addEventListener('click', () => {
     shuffle = !shuffle;
     store.set('oxide-offline-shuffle', shuffle);
@@ -942,6 +1053,8 @@
     if (e.key === '/' && !typing) { e.preventDefault(); $('search').focus(); return; }
     if (e.key === 'Escape' && e.target === $('search')) { $('search').value = ''; $('search').blur(); if (view.name === 'search') back(); return; }
     if (typing) return;
+    if (e.key === 'Escape' && stageOpen()) { setStage(false); return; }
+    if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.altKey) { setStage(!stageOpen()); return; }
     if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); }
     else if (e.key === 'ArrowRight' && !e.ctrlKey && !e.altKey) seek(audio.currentTime + 5);
     else if (e.key === 'ArrowLeft' && !e.ctrlKey && !e.altKey) seek(audio.currentTime - 5);
@@ -974,7 +1087,12 @@
         default: break;
       }
     },
-    setConfig() {},
+    setConfig(cfg) {
+      const on = !!cfg?.plugins?.['record-player']?.enabled;
+      if (on === record) return;
+      record = on;
+      showCover(current());
+    },
     emit() {},
     answer(id) { invoke('page_reply', { id, value: null, error: 'Not available offline' }).catch(() => {}); },
   };
@@ -982,7 +1100,9 @@
   setVolume(store.get('oxide-offline-level', 0.8));
   $('shuffle').setAttribute('aria-pressed', String(shuffle));
   playIcon();
-  loadLibrary().then(resumeFromUrl);
+  // The record view is remembered, so apply it after the library loads.
+  const vinylWanted = store.get('oxide-offline-vinyl', false);
+  loadLibrary().then(() => { resumeFromUrl(); restoreLast(); if (vinylWanted) setStage(true); });
 })();
 </script>
 </body>

@@ -8,6 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
@@ -475,11 +476,17 @@ pub fn is_offline_url(url: &str) -> bool {
 
 /// The YouTube Music song that was on when Oxide went offline, and where.
 static LEFT_OFF: Mutex<Option<(String, f64)>> = Mutex::new(None);
+/// Whether that song was paused, so going back online doesn't start it.
+static LEFT_PAUSED: AtomicBool = AtomicBool::new(false);
+/// The offline player was opened because the connection dropped, not by the
+/// listener. Only then may it go back online by itself.
+static AUTO_OFFLINE: AtomicBool = AtomicBool::new(false);
 
 /// Switch to the offline player. If a song was on, the offline player picks
 /// it up at the same point (when it's downloaded), playing if it was playing,
-/// and going back online returns to it.
-pub fn show_offline(app: &AppHandle) {
+/// and going back online returns to it. `auto` is true when the lost
+/// connection caused the switch, false when the listener asked for it.
+pub fn show_offline(app: &AppHandle, auto: bool) {
     let Some(w) = window::main_window(app) else { return };
     let song = app.state::<crate::player::PlayerState>().current_live().filter(|s| !s.video_id.is_empty());
     let mut url = offline_url();
@@ -495,8 +502,10 @@ pub fn show_offline(app: &AppHandle) {
     }
     // Leaving the offline player for the offline player keeps the old spot.
     if !w.url().is_ok_and(|u| is_offline_url(u.as_str())) {
+        LEFT_PAUSED.store(song.as_ref().is_some_and(|s| s.paused), Ordering::SeqCst);
         *LEFT_OFF.lock().unwrap() = song.map(|s| (s.video_id, s.elapsed));
     }
+    AUTO_OFFLINE.store(auto, Ordering::SeqCst);
     crate::overlay::page_switched(app);
     let _ = w.navigate(url);
 }
@@ -504,7 +513,7 @@ pub fn show_offline(app: &AppHandle) {
 /// The YouTube Music page to return to: a song opened at `time` seconds, or
 /// the home page, with the volume to use. core.js applies them once the
 /// player is ready.
-fn online_url(song: Option<(&str, f64)>, volume: Option<f64>, muted: bool) -> tauri::Url {
+fn online_url(song: Option<(&str, f64)>, volume: Option<f64>, muted: bool, paused: bool) -> tauri::Url {
     let mut url: tauri::Url = match song {
         Some(_) => "https://music.youtube.com/watch",
         None => window::START_URL,
@@ -515,6 +524,9 @@ fn online_url(song: Option<(&str, f64)>, volume: Option<f64>, muted: bool) -> ta
         let mut q = url.query_pairs_mut();
         if let Some((id, time)) = song {
             q.append_pair("v", id).append_pair("oxide_t", &format!("{:.1}", time.max(0.0)));
+            if paused {
+                q.append_pair("oxide_paused", "1");
+            }
         }
         if let Some(v) = volume.filter(|v| v.is_finite()) {
             q.append_pair("oxide_vol", &format!("{:.0}", v.clamp(0.0, 100.0)))
@@ -531,14 +543,15 @@ fn online_url(song: Option<(&str, f64)>, volume: Option<f64>, muted: bool) -> ta
 /// the offline player was on, or else the one that was on when the
 /// connection dropped.
 #[tauri::command]
-pub fn go_online(app: AppHandle, video_id: Option<String>, time: Option<f64>, volume: Option<f64>, muted: Option<bool>) {
+pub fn go_online(app: AppHandle, video_id: Option<String>, time: Option<f64>, volume: Option<f64>, muted: Option<bool>, paused: Option<bool>) {
     let Some(w) = window::main_window(&app) else { return };
     let left_off = LEFT_OFF.lock().unwrap().take();
-    let resume = match video_id.filter(|id| !id.is_empty()) {
-        Some(id) => Some((id, time.unwrap_or(0.0))),
-        None => left_off,
+    let left_paused = LEFT_PAUSED.swap(false, Ordering::SeqCst);
+    let (resume, paused) = match video_id.filter(|id| !id.is_empty()) {
+        Some(id) => (Some((id, time.unwrap_or(0.0))), paused.unwrap_or(false)),
+        None => (left_off, left_paused),
     };
-    let url = online_url(resume.as_ref().map(|(id, t)| (id.as_str(), *t)), volume, muted.unwrap_or(false));
+    let url = online_url(resume.as_ref().map(|(id, t)| (id.as_str(), *t)), volume, muted.unwrap_or(false), paused);
     crate::overlay::page_switched(&app);
     let _ = w.navigate(url);
 }
@@ -557,14 +570,15 @@ const CHECK_EVERY: Duration = Duration::from_secs(15);
 /// YouTube Music stops being reachable, switch to the offline player. A
 /// song that's still playing from YouTube Music's buffer is left to play:
 /// the switch waits until it's paused, finished or stalled. When the
-/// connection comes back the offline page is told, and it decides whether
-/// to go back (it won't interrupt a song).
+/// connection comes back the offline page is told, and whether it was the
+/// dropout that put it there; it only goes back by itself in that case, and
+/// never interrupts a song.
 pub fn check_at_startup(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         if !reachable() {
             log::info!("YouTube Music unreachable, opening the offline player");
-            show_offline(&app);
+            show_offline(&app, true);
         }
         let mut failures = 0u32;
         let mut last_elapsed: Option<(String, f64)> = None;
@@ -577,7 +591,8 @@ pub fn check_at_startup(app: &AppHandle) {
                 failures = 0;
                 last_elapsed = None;
                 if up {
-                    let _ = w.eval("window.oxideBackOnline && window.oxideBackOnline()");
+                    let auto = AUTO_OFFLINE.load(Ordering::SeqCst);
+                    let _ = w.eval(format!("window.oxideBackOnline && window.oxideBackOnline({auto})"));
                 }
                 continue;
             }
@@ -597,7 +612,7 @@ pub fn check_at_startup(app: &AppHandle) {
             last_elapsed = song.map(|s| (s.video_id, s.elapsed));
             if failures >= 2 && !playing {
                 log::info!("lost the connection, opening the offline player");
-                show_offline(&app);
+                show_offline(&app, true);
                 failures = 0;
                 last_elapsed = None;
             }
@@ -639,10 +654,13 @@ mod tests {
     #[test]
     fn watch_urls_carry_the_position() {
         assert_eq!(
-            online_url(Some(("S1jo8K4kDJc", 170.04)), Some(42.4), true).as_str(),
+            online_url(Some(("S1jo8K4kDJc", 170.04)), Some(42.4), true, false).as_str(),
             "https://music.youtube.com/watch?v=S1jo8K4kDJc&oxide_t=170.0&oxide_vol=42&oxide_muted=1"
         );
-        assert_eq!(online_url(None, None, false).as_str(), "https://music.youtube.com/");
-        assert_eq!(online_url(None, Some(250.0), false).as_str(), "https://music.youtube.com/?oxide_vol=100&oxide_muted=0");
+        assert_eq!(online_url(None, None, false, false).as_str(), "https://music.youtube.com/");
+        // A paused song stays paused; with no song there's nothing to pause.
+        assert!(online_url(Some(("abc", 1.0)), None, false, true).as_str().ends_with("&oxide_paused=1"));
+        assert_eq!(online_url(None, None, false, true).as_str(), "https://music.youtube.com/");
+        assert_eq!(online_url(None, Some(250.0), false, false).as_str(), "https://music.youtube.com/?oxide_vol=100&oxide_muted=0");
     }
 }

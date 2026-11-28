@@ -61,6 +61,11 @@
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
   .cover img:not([src]) { visibility: hidden; }
 
+  /* Record player look: the turntable brings its own corners and shadow. */
+  .cover.record { background: none; box-shadow: none; }
+  .cover.record > .oxr { opacity: var(--o-cover); filter: drop-shadow(0 5px 12px rgba(0,0,0,.55)); }
+  .cover.record img { opacity: 1; }
+
   .text {
     min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center;
     position: relative; z-index: 1;
@@ -222,6 +227,7 @@
 <div class="angle" id="angle"></div>
 <div class="guide v" id="guideV"></div>
 <div class="guide h" id="guideH"></div>
+<script src="record.js"></script>
 <script>
   // Driven from Rust via eval: oxide.settings(...), oxide.song(...),
   // oxide.set(...) for lyrics, oxide.sync(...) for the clock and
@@ -271,6 +277,7 @@
   }
 
   function render() {
+    spinDeck();
     if (!lines.length) {
       if (message || !editing) show(message, '', true);
       else show('Lyrics appear here', opts.showNext ? 'and the next line here' : '', false);
@@ -853,7 +860,32 @@
     requestAnimationFrame(draw);
   }
 
+  const recordStyle = document.createElement('style');
+  recordStyle.textContent = window.oxideRecord.css;
+  document.head.prepend(recordStyle);
+  let deck = null;
+  // Move the cover image onto the record, or back.
+  function coverStyle() {
+    const cover = $('cover'), img = $('coverImg');
+    if (opts.recordCover && !deck) {
+      deck = window.oxideRecord.build();
+      cover.prepend(deck);
+      deck.querySelector('.oxr-art').append(img);
+    } else if (!opts.recordCover && deck) {
+      cover.prepend(img);
+      deck.remove();
+      deck = null;
+    }
+    cover.classList.toggle('record', !!deck);
+    spinDeck();
+  }
+  // Turn the record while playing, with the arm where the song is.
+  function spinDeck() {
+    if (deck) window.oxideRecord.set(deck, !clock.paused, clock.duration > 0 ? (clock.song + ahead()) / clock.duration : 0);
+  }
+
   function refresh() {
+    coverStyle();
     visibility();
     applyLayout();
     if (!$('vizBox').hidden && !drawing) { drawing = true; requestAnimationFrame(draw); }

@@ -20,7 +20,7 @@ const ACTIONS: &[(&str, &str, &str)] = &[
     ("showWindow", "Show / hide window", "__window"),
 ];
 
-static BOUND: LazyLock<Mutex<HashMap<u32, &'static str>>> = LazyLock::new(Default::default);
+static BOUND: LazyLock<Mutex<HashMap<u32, (Shortcut, &'static str)>>> = LazyLock::new(Default::default);
 
 pub struct Shortcuts;
 
@@ -29,7 +29,12 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     if event.state() != ShortcutState::Pressed {
         return;
     }
-    let Some(action) = BOUND.lock().unwrap().get(&shortcut.id()).copied() else { return };
+    // Always bound, whether or not this plugin is on.
+    if crate::overlay::is_toggle_shortcut(shortcut) {
+        crate::overlay::toggle(app);
+        return;
+    }
+    let Some((_, action)) = BOUND.lock().unwrap().get(&shortcut.id()).copied() else { return };
     match action {
         "__window" => window::toggle_visible(app),
         "volumeUp" => window::page_command(app, "volumeBy", Some(json!(5))),
@@ -90,7 +95,7 @@ impl Plugin for Shortcuts {
             match text.parse::<Shortcut>() {
                 Ok(sc) => match gs.register(sc) {
                     Ok(()) => {
-                        bound.insert(sc.id(), cmd);
+                        bound.insert(sc.id(), (sc, cmd));
                     }
                     Err(e) => log::warn!("shortcut {text}: {e}"),
                 },
@@ -99,7 +104,9 @@ impl Plugin for Shortcuts {
         }
     }
     fn stop(&self, app: &AppHandle) {
-        let _ = app.global_shortcut().unregister_all();
-        BOUND.lock().unwrap().clear();
+        let gs = app.global_shortcut();
+        for (_, sc) in BOUND.lock().unwrap().drain() {
+            let _ = gs.unregister(sc.0);
+        }
     }
 }

@@ -23,6 +23,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     lyrics.append(&check("ovl:toggle", "Show on screen", overlay::is_open())?)?;
     lyrics.append(&check("ovl:click-through", "Click-through", s.click_through)?)?;
     lyrics.append(&positions)?;
+    let displays = Submenu::with_id(app, "tray:ovl-display", "Display", true)?;
+    displays.append(&check("ovl:mon:", "Automatic", s.monitor.is_none())?)?;
+    for (id, label) in overlay::monitors(app) {
+        displays.append(&check(&format!("ovl:mon:{id}"), &label, s.monitor.as_deref() == Some(id.as_str()))?)?;
+    }
+    lyrics.append(&displays)?;
+    lyrics.append(&check("ovl:record", "Record player cover", s.record_cover)?)?;
     lyrics.append(&check("ovl:edit", "Edit layout", overlay::is_editing())?)?;
     lyrics.append(&MenuItem::with_id(app, "ovl:reset-layout", "Reset layout", true, None::<&str>)?)?;
     lyrics.append(&PredefinedMenuItem::separator(app)?)?;

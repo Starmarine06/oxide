@@ -115,6 +115,7 @@ pub fn run() {
             let cfg = app.state::<ConfigStore>().get();
             window::create(&handle, window::START_URL, cfg.window, !cfg.options.start_minimized)?;
             app.state::<Registry>().start_enabled(&handle);
+            overlay::restore(&handle);
             library::check_at_startup(&handle);
             updater::start_background_checks(&handle);
             Ok(())

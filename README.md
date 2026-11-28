@@ -47,6 +47,7 @@ Turn each one on or off under **Plugins**. Changes apply instantly with no resta
 | Playback speed | 0.25× to 3× with presets |
 | Precise volume | Scroll on the player for 1% steps, with an on-screen readout |
 | Proxy | Route traffic through an HTTP or SOCKS5 proxy |
+| Record player | The artwork spins on a turntable, on the player page and in the offline player |
 | Scrobbler | Last.fm (connect in your browser) and ListenBrainz (token) |
 | Skip disliked songs | Dislike a song and it's gone |
 | Skip silences | Jumps over long silent stretches |
@@ -62,6 +63,10 @@ Turn each one on or off under **Plugins**. Changes apply instantly with no resta
 
 The only Pear Desktop plugin not ported is **Touch Bar**. Tauri has no API for the MacBook Touch Bar, which Apple has also discontinued. Music Together relays state through a private topic on ntfy.sh instead of WebRTC, because YouTube Music's security policy blocks WebRTC signaling inside the page.
 
+
+## On-screen display
+
+**Ctrl+Alt+O** shows and hides it from any app (change it in Settings). Oxide reopens it at startup if it was showing when you quit.
 
 ## Build it yourself
 

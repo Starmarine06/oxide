@@ -100,12 +100,24 @@
       <label class="switch"><input type="checkbox" id="open" aria-label="Show the on-screen display"><span></span></label>
     </div>
     <div class="row">
+      <div class="what"><div class="name">Shortcut</div><div class="hint" id="shortcutHint">Shows and hides it from any app. Click the box and press the keys; Backspace removes it.</div></div>
+      <input class="button" id="shortcut" readonly size="16" placeholder="None" aria-label="Shortcut to show or hide" aria-describedby="shortcutHint">
+    </div>
+    <div class="row">
       <div class="what"><div class="name">Click-through</div><div class="hint">On: clicks always go to whatever's underneath. Off: hover the display for buttons, and drag it to move.</div></div>
       <label class="switch"><input type="checkbox" id="clickThrough" aria-label="Click-through"><span></span></label>
     </div>
     <div class="row stack">
       <div class="what"><div class="name">Position</div><div class="hint">Moves everything to a corner or edge of the screen.</div></div>
       <div class="seg" id="presets" role="group" aria-label="Position"></div>
+    </div>
+    <div class="row stack">
+      <div class="what"><div class="name">Display</div><div class="hint">Which screen it shows on.</div></div>
+      <div class="seg" id="monitors" role="group" aria-label="Display"></div>
+    </div>
+    <div class="row">
+      <div class="what"><div class="name">Record player cover</div><div class="hint">The cover art spins on a record while music plays.</div></div>
+      <label class="switch"><input type="checkbox" id="record" aria-label="Record player cover"><span></span></label>
     </div>
     <div class="row stack">
       <div class="what"><div class="name">Layout</div><div class="hint">Place, resize and turn each part anywhere on the screen.</div></div>
@@ -333,6 +345,10 @@
       const b = el('button', { 'aria-pressed': String(s.preset === p.id), onclick: () => click('ovl:pos:' + p.id) }, [p.label]);
       return b;
     }));
+    $('record').checked = s.recordCover;
+    $('shortcut').value = s.shortcut;
+    $('monitors').replaceChildren(...[{ id: '', label: 'Automatic' }, ...o.monitors].map((m) =>
+      el('button', { 'aria-pressed': String((s.monitor || '') === m.id), onclick: () => click('ovl:mon:' + m.id) }, [m.label])));
     $('edit').textContent = o.editing ? 'Finish editing' : 'Edit layout';
     $('reset').disabled = !s.layout;
     $('layoutStatus').textContent = s.layout ? 'Using your own layout.' : 'Automatic layout.';
@@ -360,6 +376,28 @@
   $('vizDefaults').addEventListener('click', () => setViz({ ...VIZ_DEFAULTS }));
   $('open').addEventListener('change', () => click('ovl:toggle'));
   $('clickThrough').addEventListener('change', () => invoke('settings_set', { key: 'clickThrough', value: $('clickThrough').checked }));
+  // Press the keys to set the shortcut. A letter or digit needs Ctrl, Alt or
+  // the Windows key, so typing can't set it off.
+  const shortcutHint = $('shortcutHint').textContent;
+  $('shortcut').addEventListener('keydown', async (e) => {
+    if (e.key === 'Tab' || e.key === 'Escape') return;
+    e.preventDefault();
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
+    const key = e.code.replace(/^(Key|Digit)/, '');
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    const clear = !mods.length && (e.key === 'Backspace' || e.key === 'Delete');
+    if (!clear && !/^F\d+$/.test(key) && !(e.ctrlKey || e.altKey || e.metaKey)) {
+      $('shortcutHint').textContent = 'Hold Ctrl or Alt with that key.';
+      return;
+    }
+    try {
+      await invoke('settings_set', { key: 'shortcut', value: clear ? '' : [...mods, key].join('+') });
+      $('shortcutHint').textContent = shortcutHint;
+    } catch (err) {
+      $('shortcutHint').textContent = String(err);
+    }
+  });
+  $('record').addEventListener('change', () => invoke('settings_set', { key: 'record', value: $('record').checked }));
   $('edit').addEventListener('click', () => click('ovl:edit'));
   $('reset').addEventListener('click', () => click('ovl:reset-layout'));
 
