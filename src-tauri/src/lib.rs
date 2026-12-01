@@ -62,9 +62,18 @@ pub(crate) fn open_url(url: &str) {
 
 pub fn run() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("oxide_lib=info")).init();
+    let quit_only = std::env::args().any(|a| a == "--quit");
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
+        // `oxide --quit` closes the running copy (TabDash can do this on Screens off).
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|a| a == "--quit") {
+                window::save_geometry(app);
+                app.exit(0);
+            } else {
+                window::show(app);
+            }
+        }))
         .plugin(tauri_plugin_notification::init())
         // Downloaded songs for the offline player (library::serve_media).
         .register_asynchronous_uri_scheme_protocol("media", |ctx, request, responder| {
@@ -101,12 +110,22 @@ pub fn run() {
         ])
         // Tray menu clicks.
         .on_menu_event(|app, event| menu::handle(app, event.id().as_ref()))
-        .setup(|app| {
+        .setup(move |app| {
+            // Nothing was running to receive `--quit`.
+            if quit_only {
+                app.handle().exit(0);
+                return Ok(());
+            }
             let handle = app.handle().clone();
             let config_path = app.path().app_config_dir()?.join("config.json");
             log::info!("config: {}", config_path.display());
             app.manage(ConfigStore::load(config_path));
             app.manage(Registry::new());
+            let store = app.state::<ConfigStore>();
+            let mut overlay = store.get().overlay;
+            if overlay.add_presets() {
+                store.update(|c| c.overlay = overlay);
+            }
             app.manage(PlayerState::default());
             app.manage(media::Media::default());
             app.manage(updater::Declined::default());
@@ -116,6 +135,8 @@ pub fn run() {
             window::create(&handle, window::START_URL, cfg.window, !cfg.options.start_minimized)?;
             app.state::<Registry>().start_enabled(&handle);
             overlay::restore(&handle);
+            #[cfg(windows)]
+            window::watch_hidden(handle.clone());
             library::check_at_startup(&handle);
             updater::start_background_checks(&handle);
             Ok(())
@@ -124,7 +145,10 @@ pub fn run() {
         .expect("error while building the app")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                app.state::<Registry>().stop_all(app);
+                // Not there when `--quit` found nothing to close.
+                if let Some(registry) = app.try_state::<Registry>() {
+                    registry.stop_all(app);
+                }
             }
         });
 }

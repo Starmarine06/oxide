@@ -14,6 +14,8 @@ The Windows installer is about 3 MB. It uses the browser engine your OS already 
 - **Stays signed in.** One persistent browser profile, kept across restarts and updates.
 - **Updates itself.** Oxide checks GitHub Releases at startup and every 6 hours, then asks before updating. The update is signed, installs itself and restarts the app.
 
+**Low resource mode** (Options menu, tray or Settings) turns off the visualizers and the spinning record without changing your setups. A hidden or minimised window stops rendering either way.
+
 ## Plugins
 
 Turn each one on or off under **Plugins**. Changes apply instantly with no restart. Plugins with settings get a submenu.
@@ -67,6 +69,10 @@ The only Pear Desktop plugin not ported is **Touch Bar**. Tauri has no API for t
 ## On-screen display
 
 **Ctrl+Alt+O** shows and hides it from any app (change it in Settings). Oxide reopens it at startup if it was showing when you quit.
+
+**Profiles** save a whole setup under a name: position, layout, what shows, colours, visualizer and display. Make them in Settings, then switch from Settings, the menus, the tray, or with **Ctrl+Alt+Shift+O**, which steps to the next one. Changes you make go to the profile that's active. Three presets come built in (Main, Chill and Vinyl): change them freely, and **Reset preset** in Settings puts one back.
+
+While [TabDash](https://github.com/Starmarine06/TabDash)'s Screens off covers the display it's on, it hides itself and comes back afterwards. Turn that off with **Hide when the screen is off** in Settings.
 
 ## Build it yourself
 

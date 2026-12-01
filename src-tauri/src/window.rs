@@ -82,10 +82,6 @@ pub fn create(app: &AppHandle, url: &str, geometry: Option<Geometry>, visible: b
         .title("Oxide")
         .min_inner_size(400.0, 300.0)
         .visible(false)
-        // One fixed browser profile for every window build, so cookies (and
-        // with them the Google sign-in) survive restarts and rebuilds.
-        .incognito(false)
-        .data_directory(profile_dir(app))
         .initialization_script(init_script(app))
         .on_page_load(|webview, payload| {
             if payload.event() == PageLoadEvent::Finished {
@@ -118,16 +114,6 @@ pub fn create(app: &AppHandle, url: &str, geometry: Option<Geometry>, visible: b
         None => builder.inner_size(1100.0, 750.0).center(),
     };
 
-    #[cfg(target_os = "windows")]
-    {
-        // Keep Tauri's defaults, and turn off WebView2's own media-key
-        // handling so the OS overlay is driven by our media controls only.
-        builder = builder.additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling,MediaSessionService \
-             --autoplay-policy=no-user-gesture-required",
-        );
-    }
-
     if cfg.options.override_user_agent {
         let ua = if cfg!(target_os = "windows") {
             CHROME_UA_WINDOWS
@@ -148,7 +134,7 @@ pub fn create(app: &AppHandle, url: &str, geometry: Option<Geometry>, visible: b
     }
     *CREATED_WITH.lock().unwrap() = Some(sig.clone());
 
-    let win = builder.build()?;
+    let win = shared_environment(app, builder).build()?;
     let handle = app.clone();
     let win_label = label.clone();
     win.on_window_event(move |event| {
@@ -184,6 +170,81 @@ pub fn create(app: &AppHandle, url: &str, geometry: Option<Geometry>, visible: b
         let _ = win.set_focus();
     }
     Ok(win)
+}
+
+/// Put a window in the one browser profile every Oxide window uses.
+///
+/// The profile is fixed so cookies (and with them the Google sign-in) survive
+/// restarts and rebuilds. WebView2 also starts a whole browser (its own GPU
+/// and helper processes) for each profile folder, so the overlay and Settings
+/// share the player's. Windows only does that when the folder and the browser
+/// arguments are identical, which is why both are set here and nowhere else.
+pub fn shared_environment<'a, M: Manager<tauri::Wry>>(
+    app: &AppHandle,
+    builder: WebviewWindowBuilder<'a, tauri::Wry, M>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, M> {
+    let builder = builder.incognito(false).data_directory(profile_dir(app));
+    // Keep Tauri's defaults, and turn off WebView2's own media-key handling so
+    // the OS overlay is driven by our media controls only. V8 is told to
+    // favour memory over speed.
+    #[cfg(target_os = "windows")]
+    let builder = builder.additional_browser_args(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling,MediaSessionService \
+         --autoplay-policy=no-user-gesture-required \
+         --js-flags=--optimize-for-size",
+    );
+    builder
+}
+
+/// While the player window is hidden or minimized, have WebView2 stop
+/// rendering it (it otherwise draws at the screen's full rate) and give back
+/// memory. Music and scripts carry on.
+#[cfg(windows)]
+pub fn watch_hidden(app: AppHandle) {
+    std::thread::spawn(move || {
+        // (window label, whether it was last told it's hidden)
+        let mut told = (String::new(), false);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let Some(w) = main_window(&app) else { continue };
+            let low = !w.is_visible().unwrap_or(true) || w.is_minimized().unwrap_or(false);
+            // A rebuilt window starts at the normal level.
+            if told.0 != w.label() {
+                told = (w.label().to_string(), false);
+            }
+            if told.1 != low {
+                told.1 = low;
+                set_hidden(&w, low);
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+fn set_hidden(win: &WebviewWindow, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows::core::Interface;
+    let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+    let result = win.with_webview(move |webview| unsafe {
+        if let Err(e) = webview.controller().SetIsVisible(!low) {
+            log::warn!("webview visibility: {e}");
+        }
+        // Older WebView2 runtimes don't have this; they simply keep going.
+        let set = webview
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.cast::<ICoreWebView2_19>())
+            .and_then(|core| core.SetMemoryUsageTargetLevel(level));
+        match set {
+            Ok(()) => log::info!("player memory target: {}", if low { "low" } else { "normal" }),
+            Err(e) => log::warn!("memory target level: {e}"),
+        }
+    });
+    if let Err(e) = result {
+        log::warn!("memory target level: {e}");
+    }
 }
 
 /// Rebuild the main window so changed page plugins take effect. Keeps the

@@ -16,6 +16,9 @@ pub struct Options {
     pub override_user_agent: bool,
     /// Hide the menus in the title bar (press Alt to show them).
     pub hide_menu: bool,
+    /// Turn off the effects that redraw all the time (visualizers, spinning
+    /// records) without changing their own settings.
+    pub low_resource: bool,
 }
 
 impl Default for Options {
@@ -27,6 +30,7 @@ impl Default for Options {
             // YouTube Music as-is; WebKitGTK needs a Chrome user agent.
             override_user_agent: cfg!(target_os = "linux"),
             hide_menu: false,
+            low_resource: false,
         }
     }
 }
@@ -202,6 +206,8 @@ pub struct OverlaySettings {
     /// Clicks go through to whatever is underneath. Off: it can be dragged,
     /// resized and has its own buttons.
     pub click_through: bool,
+    /// Hide while TabDash has this screen switched off.
+    pub hide_when_screen_off: bool,
     pub show_cover: bool,
     /// The cover is drawn as a record spinning on a turntable.
     pub record_cover: bool,
@@ -244,12 +250,212 @@ pub struct OverlaySettings {
     pub viz: VizSettings,
     pub colors: PartColors,
     pub opacity: PartOpacity,
+    /// Saved setups. The active one follows the settings above: they're
+    /// written back into it when another is picked.
+    pub profiles: Vec<OverlayProfile>,
+    /// Name of the active profile.
+    pub profile: Option<String>,
+    /// System-wide shortcut that switches to the next profile; empty for none.
+    pub cycle_shortcut: String,
+}
+
+/// A saved setup of the on-screen display.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OverlayProfile {
+    pub name: String,
+    /// The overlay settings that make up the look, by their config names.
+    pub look: Map<String, Value>,
+}
+
+/// Settings that belong to the app, not to a profile.
+const NOT_IN_A_PROFILE: [&str; 6] = ["open", "shortcut", "cycleShortcut", "profiles", "profile", "hideWhenScreenOff"];
+const MAX_PROFILES: usize = 20;
+
+/// Profiles that come with the app (name and the settings they change from the
+/// defaults). They can be edited and reset, not renamed or deleted.
+static PRESETS: std::sync::LazyLock<Vec<OverlayProfile>> =
+    std::sync::LazyLock::new(|| serde_json::from_str(include_str!("../presets.json")).expect("presets.json"));
+
+pub fn is_preset(name: &str) -> bool {
+    PRESETS.iter().any(|p| p.name == name)
+}
+
+/// A preset's whole look. It says nothing about which screen to use, so
+/// picking or resetting it leaves that as it is.
+fn preset_look(name: &str) -> Option<Map<String, Value>> {
+    let preset = PRESETS.iter().find(|p| p.name == name)?;
+    let mut look = OverlaySettings::default().look();
+    look.remove("monitor");
+    look.remove("rect");
+    look.extend(preset.look.clone());
+    Some(look)
+}
+
+impl OverlaySettings {
+    fn look(&self) -> Map<String, Value> {
+        let mut map = match serde_json::to_value(self) {
+            Ok(Value::Object(m)) => m,
+            _ => Map::new(),
+        };
+        map.retain(|k, _| !NOT_IN_A_PROFILE.contains(&k.as_str()));
+        map
+    }
+
+    fn apply_look(&mut self, look: &Map<String, Value>) -> bool {
+        let Ok(Value::Object(mut map)) = serde_json::to_value(&*self) else { return false };
+        // Drop the current look first: unset values are left out when saved,
+        // and mustn't be inherited from the profile being left.
+        // The screen and spot stay unless the look names them.
+        map.retain(|k, _| NOT_IN_A_PROFILE.contains(&k.as_str()) || k == "monitor" || k == "rect");
+        map.extend(look.iter().filter(|(k, _)| !NOT_IN_A_PROFILE.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())));
+        match serde_json::from_value(Value::Object(map)) {
+            Ok(next) => {
+                *self = next;
+                true
+            }
+            Err(e) => {
+                log::warn!("overlay profile can't be read: {e}");
+                false
+            }
+        }
+    }
+
+    fn position_of(&self, name: &str) -> Option<usize> {
+        self.profiles.iter().position(|p| p.name == name)
+    }
+
+    /// Write the current look into the active profile.
+    fn keep_active(&mut self) {
+        let Some(i) = self.profile.as_deref().and_then(|n| self.position_of(n)) else { return };
+        self.profiles[i].look = self.look();
+    }
+
+    /// A usable, unused profile name; `except` is the one being renamed.
+    fn new_name(&self, name: &str, except: Option<&str>) -> Result<String, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("Give the profile a name.".into());
+        }
+        if name.chars().count() > 40 {
+            return Err("Keep the name under 40 characters.".into());
+        }
+        let lower = name.to_lowercase();
+        if self.profiles.iter().any(|p| Some(p.name.as_str()) != except && p.name.to_lowercase() == lower) {
+            return Err("There's already a profile with that name.".into());
+        }
+        Ok(name.to_string())
+    }
+
+    /// Add any preset that's missing. A setup made without profiles is saved
+    /// first, so picking a preset can't lose it. Returns whether it changed.
+    pub fn add_presets(&mut self) -> bool {
+        let missing: Vec<&str> = PRESETS
+            .iter()
+            .map(|p| p.name.as_str())
+            .filter(|n| !self.profiles.iter().any(|p| p.name.eq_ignore_ascii_case(n)))
+            .collect();
+        if missing.is_empty() {
+            return false;
+        }
+        if self.profiles.is_empty() {
+            let mut look = self.look();
+            let mut usual = OverlaySettings::default().look();
+            for map in [&mut look, &mut usual] {
+                map.remove("monitor");
+                map.remove("rect");
+            }
+            if look != usual {
+                let _ = self.add_profile("My setup");
+            }
+        }
+        for name in missing {
+            if let Some(look) = preset_look(name) {
+                self.profiles.push(OverlayProfile { name: name.to_string(), look });
+            }
+        }
+        true
+    }
+
+    /// Put the active preset back the way it came.
+    pub fn reset_profile(&mut self) -> Result<(), String> {
+        let name = self.profile.clone().ok_or("Pick a preset to reset.")?;
+        let look = preset_look(&name).ok_or("Only the built-in presets can be reset.")?;
+        let i = self.position_of(&name).ok_or("Pick a preset to reset.")?;
+        if !self.apply_look(&look) {
+            return Err("That preset can't be read.".into());
+        }
+        self.profiles[i].look = self.look();
+        Ok(())
+    }
+
+    /// Save the current look as a new profile and make it the active one.
+    pub fn add_profile(&mut self, name: &str) -> Result<(), String> {
+        let name = self.new_name(name, None)?;
+        if self.profiles.len() >= MAX_PROFILES {
+            return Err(format!("That's the limit of {MAX_PROFILES} profiles."));
+        }
+        self.keep_active();
+        let look = self.look();
+        self.profiles.push(OverlayProfile { name: name.clone(), look });
+        self.profile = Some(name);
+        Ok(())
+    }
+
+    /// Load a profile, keeping the changes made to the one being left.
+    /// Returns false when nothing changed.
+    pub fn switch_profile(&mut self, name: &str) -> bool {
+        if self.profile.as_deref() == Some(name) {
+            return false;
+        }
+        let Some(i) = self.position_of(name) else { return false };
+        self.keep_active();
+        let look = self.profiles[i].look.clone();
+        if !self.apply_look(&look) {
+            return false;
+        }
+        self.profile = Some(name.to_string());
+        true
+    }
+
+    /// The profile after the active one, wrapping round.
+    pub fn next_profile(&self) -> Option<String> {
+        let active = self.profile.as_deref().and_then(|n| self.position_of(n));
+        let next = active.map_or(0, |i| (i + 1) % self.profiles.len());
+        if active == Some(next) {
+            return None;
+        }
+        self.profiles.get(next).map(|p| p.name.clone())
+    }
+
+    pub fn rename_profile(&mut self, name: &str) -> Result<(), String> {
+        let old = self.profile.clone().ok_or("Pick a profile to rename.")?;
+        if is_preset(&old) {
+            return Err("Built-in presets keep their names.".into());
+        }
+        let name = self.new_name(name, Some(&old))?;
+        let i = self.position_of(&old).ok_or("Pick a profile to rename.")?;
+        self.profiles[i].name = name.clone();
+        self.profile = Some(name);
+        Ok(())
+    }
+
+    /// Delete the active profile. What's on screen stays as it is.
+    pub fn delete_profile(&mut self) -> Result<(), String> {
+        if self.profile.as_deref().is_some_and(is_preset) {
+            return Err("Built-in presets can't be deleted.".into());
+        }
+        if let Some(active) = self.profile.take() {
+            self.profiles.retain(|p| p.name != active);
+        }
+        Ok(())
+    }
 }
 
 impl Default for OverlaySettings {
     fn default() -> Self {
         Self {
             click_through: true,
+            hide_when_screen_off: true,
             show_cover: false,
             record_cover: false,
             monitor: None,
@@ -270,6 +476,9 @@ impl Default for OverlaySettings {
             viz: VizSettings::default(),
             colors: PartColors::default(),
             opacity: PartOpacity::default(),
+            profiles: Vec::new(),
+            profile: None,
+            cycle_shortcut: "Ctrl+Alt+Shift+O".into(),
         }
     }
 }
@@ -364,5 +573,110 @@ impl ConfigStore {
             }
             entry.as_object_mut().unwrap().insert(key.to_string(), value);
         });
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    #[test]
+    fn profiles_keep_their_own_look() {
+        let mut s = OverlaySettings { open: true, ..Default::default() };
+        s.add_profile("Desk").unwrap();
+        s.hide_when_screen_off = false;
+        s.add_profile("Game").unwrap();
+        // Edits go to the active profile ("Game").
+        s.show_cover = true;
+        s.viz.style = "wave".into();
+        s.show_artist = Some(true);
+        assert!(s.switch_profile("Desk"));
+        assert!(!s.show_cover);
+        assert_eq!(s.viz.style, "bars");
+        // Unset values aren't inherited from the profile left behind.
+        assert_eq!(s.show_artist, None);
+        // App settings aren't part of a profile.
+        assert!(s.open);
+        assert!(!s.hide_when_screen_off);
+        assert_eq!(s.profiles.len(), 2);
+        assert!(s.switch_profile("Game"));
+        assert!(s.show_cover);
+        assert_eq!(s.viz.style, "wave");
+        assert_eq!(s.show_artist, Some(true));
+    }
+
+    #[test]
+    fn cycling_wraps_and_skips_when_there_is_nowhere_to_go() {
+        let mut s = OverlaySettings::default();
+        assert_eq!(s.next_profile(), None);
+        s.add_profile("A").unwrap();
+        assert_eq!(s.next_profile(), None);
+        s.add_profile("B").unwrap();
+        assert_eq!(s.next_profile().as_deref(), Some("A"));
+        s.switch_profile("A");
+        assert_eq!(s.next_profile().as_deref(), Some("B"));
+        s.delete_profile().unwrap();
+        assert_eq!(s.profile, None);
+        assert_eq!(s.next_profile().as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn profile_names_are_checked() {
+        let mut s = OverlaySettings::default();
+        assert!(s.add_profile("  ").is_err());
+        assert!(s.add_profile(&"x".repeat(41)).is_err());
+        s.add_profile(" Desk ").unwrap();
+        assert_eq!(s.profile.as_deref(), Some("Desk"));
+        assert!(s.add_profile("desk").is_err());
+        // Changing only the capitals is a fine rename.
+        s.rename_profile("DESK").unwrap();
+        assert_eq!(s.profiles[0].name, "DESK");
+    }
+
+    #[test]
+    fn presets_are_added_once_and_keep_an_existing_setup() {
+        let mut new_user = OverlaySettings::default();
+        assert!(new_user.add_presets());
+        let names: Vec<_> = new_user.profiles.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Main", "Chill", "Vinyl"]);
+        assert_eq!(new_user.profile, None);
+        assert!(!new_user.add_presets());
+
+        let mut customised = OverlaySettings { show_progress: true, ..Default::default() };
+        assert!(customised.add_presets());
+        assert_eq!(customised.profile.as_deref(), Some("My setup"));
+        assert!(customised.switch_profile("Vinyl") && customised.record_cover);
+        assert!(customised.switch_profile("My setup") && customised.show_progress);
+    }
+
+    #[test]
+    fn a_changed_preset_can_be_reset_but_not_removed() {
+        let mut s = OverlaySettings { monitor: Some("second".into()), ..Default::default() };
+        s.add_presets();
+        assert!(s.switch_profile("Chill"));
+        // Presets don't choose a screen.
+        assert_eq!(s.monitor.as_deref(), Some("second"));
+        let original = s.layout.clone();
+        assert!(original.is_some());
+        s.layout = None;
+        s.show_cover = false;
+        s.reset_profile().unwrap();
+        assert_eq!(s.layout, original);
+        assert!(s.show_cover);
+        assert_eq!(s.monitor.as_deref(), Some("second"));
+        assert!(s.delete_profile().is_err());
+        assert!(s.rename_profile("Other").is_err());
+        s.add_profile("Mine").unwrap();
+        assert!(s.reset_profile().is_err());
+    }
+
+    #[test]
+    fn old_configs_load_and_profiles_survive_saving() {
+        let old: OverlaySettings = serde_json::from_str(r#"{"showCover":true}"#).unwrap();
+        assert!(old.profiles.is_empty() && old.show_cover);
+        let mut s = old;
+        s.add_profile("One").unwrap();
+        let back: OverlaySettings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
     }
 }

@@ -34,6 +34,10 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         crate::overlay::toggle(app);
         return;
     }
+    if crate::overlay::is_cycle_shortcut(shortcut) {
+        crate::overlay::next_profile(app);
+        return;
+    }
     let Some((_, action)) = BOUND.lock().unwrap().get(&shortcut.id()).copied() else { return };
     match action {
         "__window" => window::toggle_visible(app),

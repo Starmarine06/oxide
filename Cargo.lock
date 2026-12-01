@@ -2776,6 +2776,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tiny_http",
  "uuid 1.29.2",
+ "webview2-com",
  "windows",
 ]
 

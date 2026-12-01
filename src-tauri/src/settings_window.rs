@@ -24,13 +24,13 @@ pub fn open(app: &AppHandle) {
     // when a window is created from a menu handler on the main thread).
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let built = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("settings.html".into()))
+        let builder = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("settings.html".into()))
             .title("Oxide Settings")
             .inner_size(640.0, 780.0)
             .min_inner_size(480.0, 520.0)
             .center()
-            .theme(Some(tauri::Theme::Dark))
-            .build();
+            .theme(Some(tauri::Theme::Dark));
+        let built = crate::window::shared_environment(&app, builder).build();
         if let Err(e) = built {
             log::error!("can't open settings: {e}");
         }
@@ -55,7 +55,8 @@ pub fn settings_get(app: AppHandle) -> Value {
 }
 
 /// Change one overlay setting: `part` (with `id` and a bool), `clickThrough`
-/// (bool), `record` (bool), `shortcut` (text), `viz` (the whole visualizer look), `colors` (text and progress) or
+/// (bool), `hideWhenScreenOff` (bool), `record` (bool), `shortcut` and `cycleShortcut` (text), `profile`
+/// (with `id` "add", "rename", "delete" or "reset", and the name), `viz` (the whole visualizer look), `colors` (text and progress) or
 /// `opacity` (how see-through each part is).
 #[tauri::command]
 pub fn settings_set(app: AppHandle, key: String, id: Option<String>, value: Value) -> Result<(), String> {
@@ -66,6 +67,11 @@ pub fn settings_set(app: AppHandle, key: String, id: Option<String>, value: Valu
         }
         "clickThrough" => overlay::set_click_through(&app, value.as_bool().ok_or("expected true or false")?),
         "shortcut" => overlay::set_shortcut(&app, value.as_str().ok_or("expected text")?)?,
+        "hideWhenScreenOff" => {
+            overlay::set_hide_when_screen_off(&app, value.as_bool().ok_or("expected true or false")?)
+        }
+        "cycleShortcut" => overlay::set_cycle_shortcut(&app, value.as_str().ok_or("expected text")?)?,
+        "profile" => overlay::edit_profiles(&app, &id.ok_or("missing action")?, value.as_str().ok_or("expected text")?)?,
         "record" => overlay::set_record(&app, value.as_bool().ok_or("expected true or false")?),
         "viz" => {
             let viz: VizSettings = serde_json::from_value(value).map_err(|e| e.to_string())?;

@@ -560,6 +560,17 @@
       const BANDS = 32;
       const nyquist = audio.context.sampleRate / 2;
       const edge = (i) => Math.min(bins.length - 1, Math.round((40 * (12000 / 40) ** (i / BANDS)) / nyquist * bins.length));
+      // Silence is sent once, then only once a second (to hear whether levels
+      // are still wanted).
+      let quietSince = 0, quietSent = 0;
+      // Paced by the audio clock: a hidden (minimized) player's timers are
+      // slowed to a few a second, which would leave the visualizer jerking.
+      const wait = (ms) => new Promise((done) => {
+        const tick = audio.context.createConstantSource();
+        tick.onended = done;
+        tick.start();
+        tick.stop(audio.context.currentTime + ms / 1000);
+      });
       const step = async () => {
         an.getByteFrequencyData(bins);
         const levels = [];
@@ -568,9 +579,15 @@
           for (let i = edge(b), end = Math.max(edge(b), edge(b + 1) - 1); i <= end; i++) peak = Math.max(peak, bins[i]);
           levels.push(peak);
         }
+        const now = performance.now();
+        const quiet = !levels.some((l) => l > 0);
+        if (!quiet) quietSince = 0;
+        else if (!quietSince) quietSince = now;
+        else if (now - quietSent < 1000) { wait(100).then(step); return; }
+        if (quiet) quietSent = now;
         let more = false;
         try { more = await invoke('overlay_levels', { levels }); } catch (_) {}
-        if (more) setTimeout(step, 50); else levelsOn = false;
+        if (more) wait(quiet ? 100 : 50).then(step); else levelsOn = false;
       };
       step();
     }).catch(() => { levelsOn = false; });

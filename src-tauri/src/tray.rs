@@ -3,10 +3,10 @@
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, Wry};
 
 // Menu clicks are routed by the app-wide handler in lib.rs.
-use crate::{overlay, player::SongInfo, window};
+use crate::{config::ConfigStore, overlay, player::SongInfo, window};
 
 const TRAY_ID: &str = "main-tray";
 
@@ -22,6 +22,15 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let lyrics = Submenu::with_id(app, "tray:ovl", "On-screen display", true)?;
     lyrics.append(&check("ovl:toggle", "Show on screen", overlay::is_open())?)?;
     lyrics.append(&check("ovl:click-through", "Click-through", s.click_through)?)?;
+    if !s.profiles.is_empty() {
+        let profiles = Submenu::with_id(app, "tray:ovl-profile", "Profile", true)?;
+        for p in &s.profiles {
+            // "&" marks a menu mnemonic; doubled, it shows as itself.
+            let on = s.profile.as_deref() == Some(p.name.as_str());
+            profiles.append(&check(&format!("ovl:profile:{}", p.name), &p.name.replace('&', "&&"), on)?)?;
+        }
+        lyrics.append(&profiles)?;
+    }
     lyrics.append(&positions)?;
     let displays = Submenu::with_id(app, "tray:ovl-display", "Display", true)?;
     displays.append(&check("ovl:mon:", "Automatic", s.monitor.is_none())?)?;
@@ -46,6 +55,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &MenuItem::with_id(app, "tray:next", "Next", true, None::<&str>)?,
             &MenuItem::with_id(app, "tray:previous", "Previous", true, None::<&str>)?,
             &lyrics,
+            &check("opt:low_resource", "Low resource mode", app.state::<ConfigStore>().get().options.low_resource)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "tray:show", "Show window", true, None::<&str>)?,
             &MenuItem::with_id(app, "tray:offline", "Offline library", true, None::<&str>)?,

@@ -31,6 +31,18 @@ pub mod shortcuts;
 pub mod taskbar;
 pub mod window_plugins;
 
+/// Page plugins that redraw continuously, left off in low resource mode.
+const OFF_WHEN_LOW: [&str; 2] = ["visualizer", "record-player"];
+
+/// A plugin's settings as the page gets them: in low resource mode the costly
+/// ones are told they're off, and the saved settings stay as they were.
+fn for_page(id: &str, mut config: Value, low_resource: bool) -> Value {
+    if low_resource && OFF_WHEN_LOW.contains(&id) {
+        config["enabled"] = Value::Bool(false);
+    }
+    config
+}
+
 pub struct MenuAction {
     pub id: &'static str,
     pub label: &'static str,
@@ -164,9 +176,10 @@ impl Registry {
 
     /// `{ rev, plugins: { id: settings } }`, given to the page.
     pub fn page_config(&self, store: &ConfigStore) -> Value {
+        let low = store.get().options.low_resource;
         let mut map = Map::new();
         for p in &self.plugins {
-            map.insert(p.id().to_string(), self.config(store, p.as_ref()));
+            map.insert(p.id().to_string(), for_page(p.id(), self.config(store, p.as_ref()), low));
         }
         json!({ "rev": store.get().rev, "plugins": Value::Object(map) })
     }
@@ -202,7 +215,7 @@ impl Registry {
     }
 
     /// Send the current settings to the page so it can apply them live.
-    fn push(&self, app: &AppHandle) {
+    pub fn push(&self, app: &AppHandle) {
         let store = app.state::<ConfigStore>();
         let cfg = self.page_config(&store);
         window::eval(app, &format!("window.__pear && window.__pear.setConfig({cfg});"));
@@ -260,4 +273,18 @@ pub fn plugin_set_option(app: AppHandle, id: String, key: String, value: Value) 
     }
     registry.set_option(&app, &id, &key, value);
     Ok(())
+}
+
+#[cfg(test)]
+mod low_resource_tests {
+    use super::*;
+
+    #[test]
+    fn low_resource_turns_only_the_costly_effects_off() {
+        let on = json!({ "enabled": true, "mode": "bars" });
+        assert_eq!(for_page("visualizer", on.clone(), false), on);
+        assert_eq!(for_page("visualizer", on.clone(), true), json!({ "enabled": false, "mode": "bars" }));
+        assert_eq!(for_page("record-player", on.clone(), true)["enabled"], false);
+        assert_eq!(for_page("synced-lyrics", on.clone(), true), on);
+    }
 }

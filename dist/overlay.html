@@ -65,6 +65,7 @@
   .cover.record { background: none; box-shadow: none; }
   .cover.record > .oxr { opacity: var(--o-cover); filter: drop-shadow(0 5px 12px rgba(0,0,0,.55)); }
   .cover.record img { opacity: 1; }
+  body.still .oxr-disc { animation: none; }
 
   .text {
     min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -739,7 +740,16 @@
 
   // ---- visualizer -------------------------------------------------------------
   const canvas = $('viz'), g = canvas.getContext('2d');
-  let target = [], bars = [], lastLevels = 0, drawing = false;
+  let target = [], bars = [], lastLevels = 0, drawing = false, drawnAt = 0;
+  // The window covers the whole screen, so every frame drawn costs a full
+  // composite: 30 a second is enough, and none at all once it's quiet.
+  const FRAME_MS = 1000 / 30;
+
+  function startDrawing() {
+    if (drawing || $('vizBox').hidden) return;
+    drawing = true;
+    requestAnimationFrame(draw);
+  }
 
   // The 32 bands from the player, stretched or squeezed to `n`.
   function resample(n) {
@@ -770,8 +780,13 @@
     return `rgba(${r},${gg},${b},${alpha})`;
   }
 
-  function draw() {
+  function draw(at) {
     if ($('vizBox').hidden) { drawing = false; return; }
+    // A little slack, so a 60 Hz screen draws every other frame.
+    if (at - drawnAt < FRAME_MS - 4) { requestAnimationFrame(draw); return; }
+    // Frames of a 60 Hz screen since the last one, for the same motion at any rate.
+    const frames = Math.min(6, (at - drawnAt) / (1000 / 60));
+    drawnAt = at;
     const v = { style: 'bars', color: 'white', bars: 32, sensitivity: 1, opacity: 0.35, smoothing: 0.6, ...(opts.viz || {}) };
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -790,7 +805,13 @@
     for (let i = 0; i < n; i++) {
       // While editing with nothing playing, a gentle sample so it can be placed.
       const goal = stale ? (editing ? 0.4 + 0.3 * Math.sin(i / 3 + t) : 0) : Math.min(1, levels[i] * v.sensitivity);
-      bars[i] += (goal - bars[i]) * (goal > bars[i] ? 0.5 : fall);
+      bars[i] += (goal - bars[i]) * (1 - (1 - (goal > bars[i] ? 0.5 : fall)) ** frames);
+    }
+    // Silent and settled: leave the canvas clear and stop until levels return.
+    if (!editing && (stale || !target.some((l) => l > 0)) && bars.every((b) => b < 0.005)) {
+      bars.fill(0);
+      drawing = false;
+      return;
     }
     const level = (i) => Math.max(0, bars[i]) ** 1.3;
     const op = v.opacity;
@@ -888,12 +909,26 @@
     coverStyle();
     visibility();
     applyLayout();
-    if (!$('vizBox').hidden && !drawing) { drawing = true; requestAnimationFrame(draw); }
+    startDrawing();
     shown = -2;
     render();
   }
 
+  // The name of the profile just switched to, shown for a moment.
+  const flashEl = document.createElement('div');
+  flashEl.style.cssText = 'position:fixed;left:50%;top:32px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;' +
+    'background:rgba(17,17,19,.82);color:#fff;font:600 14px/1 "Segoe UI",system-ui,sans-serif;white-space:nowrap;pointer-events:none';
+  flashEl.hidden = true;
+  document.body.append(flashEl);
+  let flashTimer = 0;
+
   window.oxide = {
+    flash(name) {
+      flashEl.textContent = name;
+      flashEl.hidden = false;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => { flashEl.hidden = true; }, 1500);
+    },
     settings(s) {
       const wasEditing = editing;
       opts = s;
@@ -903,6 +938,7 @@
       document.body.classList.toggle('movable', !s.clickThrough);
       if (s.clickThrough || editing) document.body.classList.remove('hover');
       document.body.classList.toggle('editing', editing);
+      document.body.classList.toggle('still', !!s.lowResource);
       document.body.classList.remove('align-left', 'align-center', 'align-right');
       document.body.classList.add('align-' + (['left', 'right'].includes(s.align) ? s.align : 'center'));
       applyColors();
@@ -940,6 +976,7 @@
     levels(values) {
       target = values;
       lastLevels = performance.now();
+      if (values.some((l) => l > 0)) startDrawing();
     },
   };
   $('coverImg').addEventListener('load', refresh);
@@ -953,7 +990,8 @@
   $('done').addEventListener('click', () => save(true));
   $('reset').addEventListener('click', () => { layout = null; invoke('menu_click', { id: 'ovl:reset-layout' }); });
 
-  setInterval(render, 100);
+  // Paused, nothing moves: changes arrive through sync() and set().
+  setInterval(() => { if (!clock.paused) render(); }, 100);
 </script>
 </body>
 </html>

@@ -211,6 +211,8 @@ pear.plugin('visualizer', {
       return state === 'PLAYER_PAGE_OPEN' || state === 'FULLSCREEN';
     };
     function frame(now) {
+      // 30 frames a second, however fast the screen is.
+      if (now - last < 1000 / 30 - 3) { raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const dpr = window.devicePixelRatio || 1;

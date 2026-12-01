@@ -17,8 +17,10 @@
     .oxr { position: relative; width: 100%; aspect-ratio: 1; user-select: none; }
     .oxr > svg, .oxr-disc, .oxr-turn, .oxr-turn > svg { position: absolute; display: block; fill: none; overflow: visible; }
     .oxr > svg, .oxr-turn > svg { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    /* A turn is stepped 30 times a second: smooth to the eye, and far cheaper
+       than redrawing at a fast screen's full rate. */
     /* The record: centred at (46, 52) on the deck, 81 across. */
-    .oxr-disc { left: 5.5%; top: 11.5%; width: 81%; height: 81%; border-radius: 50%; animation: oxr-spin 1.8s linear infinite; animation-play-state: paused; }
+    .oxr-disc { left: 5.5%; top: 11.5%; width: 81%; height: 81%; border-radius: 50%; animation: oxr-spin 1.8s steps(54) infinite; animation-play-state: paused; }
     .oxr.on > .oxr-disc { animation-play-state: running; }
     .oxr-turn { inset: 0; border-radius: 50%; }
     .oxr-art { position: absolute; inset: 1.5%; border-radius: 50%; overflow: hidden; background: #6b5a48; }
@@ -129,7 +131,9 @@
     deck.classList.toggle('on', !!playing);
     if (deck.classList.contains('lifting')) return;
     const p = Number.isFinite(progress) ? clamp(progress, 0, 1) : 0;
-    armAt(deck, playing ? FIRST + (LAST - FIRST) * p : 0);
+    // Half-degree steps: the arm eases to each new spot, and moving it on every
+    // call would keep that easing (and the redrawing) going without a break.
+    armAt(deck, playing ? Math.round((FIRST + (LAST - FIRST) * p) * 2) / 2 : 0);
   };
 
   // `controls`: toggle(), play(), pause(), next(), previous(), seekBy(seconds),

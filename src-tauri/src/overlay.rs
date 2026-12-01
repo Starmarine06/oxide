@@ -3,6 +3,9 @@
 //! from the tray menu, the title bar menu, the taskbar thumbnail button and
 //! the Settings window.
 //!
+//! Profiles save a whole setup (everything below) under a name, switched from
+//! the menus, Settings or a shortcut.
+//!
 //! Settings (config `overlay`): what it shows besides the line (cover art,
 //! title and artist, the next line, a progress bar, a visualizer and its
 //! look), where it sits (a preset, or each part placed and turned by hand in
@@ -71,6 +74,8 @@ static PASSING: AtomicBool = AtomicBool::new(true);
 /// Mirror of the click-through setting for the cursor watcher, so it doesn't
 /// re-read the config twenty times a second.
 static CLICK_THROUGH: AtomicBool = AtomicBool::new(true);
+/// The same for "hide when the screen is off".
+static HIDE_WHEN_OFF: AtomicBool = AtomicBool::new(true);
 
 /// Lyrics loaded for the overlay, as sent to the page.
 static LOADED: Mutex<Option<(String, Value)>> = Mutex::new(None);
@@ -99,8 +104,10 @@ pub fn toggle(app: &AppHandle) {
 /// when Oxide was last closed.
 pub fn restore(app: &AppHandle) {
     let s = settings(app);
-    if let Err(e) = bind(app, &s.shortcut) {
-        log::warn!("on-screen display shortcut {}: {e}", s.shortcut);
+    for (slot, text) in [(&SHORTCUT, &s.shortcut), (&CYCLE_SHORTCUT, &s.cycle_shortcut)] {
+        if let Err(e) = bind(app, slot, text) {
+            log::warn!("on-screen display shortcut {text}: {e}");
+        }
     }
     if s.open {
         open(app);
@@ -120,14 +127,21 @@ pub fn is_toggle_shortcut(shortcut: &Shortcut) -> bool {
     SHORTCUT.lock().unwrap().is_some_and(|s| s.id() == shortcut.id())
 }
 
+/// The shortcut currently registered for the next profile.
+static CYCLE_SHORTCUT: Mutex<Option<Shortcut>> = Mutex::new(None);
+
+pub fn is_cycle_shortcut(shortcut: &Shortcut) -> bool {
+    CYCLE_SHORTCUT.lock().unwrap().is_some_and(|s| s.id() == shortcut.id())
+}
+
 /// Register `text` as the shortcut, replacing the old one; empty removes it.
 /// On failure the old one stays.
-fn bind(app: &AppHandle, text: &str) -> Result<(), String> {
+fn bind(app: &AppHandle, slot: &Mutex<Option<Shortcut>>, text: &str) -> Result<(), String> {
     let new = match text.trim() {
         "" => None,
         t => Some(t.parse::<Shortcut>().map_err(|_| "That shortcut isn't valid.".to_string())?),
     };
-    let mut current = SHORTCUT.lock().unwrap();
+    let mut current = slot.lock().unwrap();
     if *current == new {
         return Ok(());
     }
@@ -144,8 +158,57 @@ fn bind(app: &AppHandle, text: &str) -> Result<(), String> {
 
 /// A new shortcut from the Settings window.
 pub fn set_shortcut(app: &AppHandle, text: &str) -> Result<(), String> {
-    bind(app, text)?;
+    bind(app, &SHORTCUT, text)?;
     change(app, |s| s.shortcut = text.trim().to_string());
+    Ok(())
+}
+
+pub fn set_cycle_shortcut(app: &AppHandle, text: &str) -> Result<(), String> {
+    bind(app, &CYCLE_SHORTCUT, text)?;
+    change(app, |s| s.cycle_shortcut = text.trim().to_string());
+    Ok(())
+}
+
+// ---- profiles -------------------------------------------------------------------
+
+pub fn switch_profile(app: &AppHandle, name: &str) {
+    let mut next = settings(app);
+    if !next.switch_profile(name) {
+        return;
+    }
+    // Edits are saved as they're made, so leaving edit mode loses nothing.
+    EDITING.store(false, Ordering::SeqCst);
+    app.state::<ConfigStore>().update(|c| c.overlay = next);
+    // The profile may be on another screen.
+    if let (Some(w), Some(m)) = (window(app), target_monitor(app)) {
+        cover_monitor(&w, &m);
+    }
+    menus_changed(app);
+    apply(app);
+    let name = json!(name);
+    eval(app, &format!("window.oxide && oxide.flash({name});"));
+}
+
+pub fn next_profile(app: &AppHandle) {
+    if let Some(name) = settings(app).next_profile() {
+        switch_profile(app, &name);
+    }
+}
+
+/// Add, rename, delete or reset from the Settings window.
+pub fn edit_profiles(app: &AppHandle, action: &str, name: &str) -> Result<(), String> {
+    let mut next = settings(app);
+    match action {
+        "add" => next.add_profile(name)?,
+        "rename" => next.rename_profile(name)?,
+        "delete" => next.delete_profile()?,
+        "reset" => {
+            next.reset_profile()?;
+            EDITING.store(false, Ordering::SeqCst);
+        }
+        _ => return Err(format!("unknown profile action {action}")),
+    }
+    change(app, |s| *s = next);
     Ok(())
 }
 
@@ -187,13 +250,24 @@ fn close(app: &AppHandle) {
 fn menus_changed(app: &AppHandle) {
     let s = settings(app);
     CLICK_THROUGH.store(s.click_through, Ordering::SeqCst);
-    let wanted = is_open() && s.show_visualizer;
+    HIDE_WHEN_OFF.store(s.hide_when_screen_off, Ordering::SeqCst);
+    let wanted = is_open() && s.show_visualizer && !low_resource(app);
     if !LEVELS_WANTED.swap(wanted, Ordering::SeqCst) && wanted {
         kick_levels(app);
     }
     crate::tray::refresh(app);
     crate::menu::refresh(app);
     crate::settings_window::refresh(app);
+}
+
+fn low_resource(app: &AppHandle) -> bool {
+    app.state::<ConfigStore>().get().options.low_resource
+}
+
+/// Low resource mode was switched.
+pub fn low_resource_changed(app: &AppHandle) {
+    menus_changed(app);
+    apply(app);
 }
 
 // ---- menu ---------------------------------------------------------------------
@@ -210,8 +284,11 @@ pub fn handle_menu(app: &AppHandle, id: &str) -> bool {
         "reset-layout" => change(app, |s| s.layout = None),
         "record" => set_record(app, !settings(app).record_cover),
         "settings" => crate::settings_window::open(app),
+        "next-profile" => next_profile(app),
         _ => {
-            if let Some(preset) = rest.strip_prefix("pos:") {
+            if let Some(name) = rest.strip_prefix("profile:") {
+                switch_profile(app, name);
+            } else if let Some(preset) = rest.strip_prefix("pos:") {
                 if PRESETS.iter().any(|(p, _)| *p == preset) {
                     place_preset(app, preset);
                 }
@@ -439,7 +516,31 @@ fn watch_cursor(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last_front = 0isize;
         let mut ticks = 0u32;
+        let mut hidden = false;
+        let mut checks = 0u32;
         while is_open() && window(&app).is_some() {
+            // Stay out of the way while this screen is switched off: no
+            // showing, and above all no raising over the black cover. Looked
+            // for a few times a second, and before any raise that a new front
+            // window (the cover itself, perhaps) would set off.
+            let front = front_window();
+            checks = (checks + 1) % 5;
+            let off = if checks == 0 || front != last_front {
+                HIDE_WHEN_OFF.load(Ordering::SeqCst) && screen_is_off(&app)
+            } else {
+                hidden
+            };
+            if off != hidden {
+                hidden = off;
+                if let Some(w) = window(&app) {
+                    let _ = if off { w.hide() } else { w.show() };
+                }
+                ticks = 20; // raise straight away on the way back
+            }
+            if off {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
             if !CLICK_THROUGH.load(Ordering::SeqCst) || is_editing() {
                 update_passing(&app);
             }
@@ -448,7 +549,6 @@ fn watch_cursor(app: AppHandle) {
             // never takes focus, so Windows doesn't keep it up there).
             // Raise it again when the front window changes, and every
             // second for anything that slips past that.
-            let front = front_window();
             ticks += 1;
             if front != last_front || ticks >= 20 {
                 last_front = front;
@@ -458,6 +558,85 @@ fn watch_cursor(app: AppHandle) {
             std::thread::sleep(Duration::from_millis(50));
         }
     });
+}
+
+/// Left, top, right, bottom in physical pixels.
+type Bounds = (i32, i32, i32, i32);
+
+fn contains(outer: Bounds, inner: Bounds) -> bool {
+    outer.0 <= inner.0 && outer.1 <= inner.1 && outer.2 >= inner.2 && outer.3 >= inner.3
+}
+
+/// Whether the overlay's screen is blacked out by another app.
+#[cfg(windows)]
+fn screen_is_off(app: &AppHandle) -> bool {
+    let Some(w) = window(app) else { return false };
+    let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) else { return false };
+    let screen = (pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
+    covered_by_blackout(screen)
+}
+
+#[cfg(not(windows))]
+fn screen_is_off(_app: &AppHandle) -> bool {
+    false
+}
+
+/// TabDash's "Screens off" puts an untitled black window over each screen it
+/// switches off. Its dashboard window has a title, so it doesn't count.
+#[cfg(windows)]
+fn covered_by_blackout(screen: Bounds) -> bool {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowRect, GetWindowTextLengthW, IsWindowVisible};
+
+    struct Search {
+        screen: Bounds,
+        found: bool,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
+        let search = &mut *(data.0 as *mut Search);
+        let mut r = RECT::default();
+        // Cheap checks first: opening the owning process is the costly one.
+        if IsWindowVisible(hwnd).as_bool()
+            && GetWindowTextLengthW(hwnd) == 0
+            && GetWindowRect(hwnd, &mut r).is_ok()
+            && contains((r.left, r.top, r.right, r.bottom), search.screen)
+            && owner_is(hwnd, "tabdash.exe")
+        {
+            search.found = true;
+            return false.into();
+        }
+        true.into()
+    }
+
+    let mut search = Search { screen, found: false };
+    // Returns an error when the callback stops early, which is not a failure.
+    unsafe {
+        let _ = EnumWindows(Some(visit), LPARAM(&mut search as *mut Search as isize));
+    }
+    search.found
+}
+
+#[cfg(windows)]
+unsafe fn owner_is(hwnd: windows::Win32::Foundation::HWND, exe: &str) -> bool {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
+    let mut path = [0u16; 520];
+    let mut len = path.len() as u32;
+    let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut len).is_ok();
+    let _ = CloseHandle(process);
+    ok && String::from_utf16_lossy(&path[..len as usize])
+        .rsplit('\\')
+        .next()
+        .is_some_and(|name| name.eq_ignore_ascii_case(exe))
 }
 
 #[cfg(windows)]
@@ -678,8 +857,9 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     // The whole screen, taskbar strip included.
     let (x, y, width, height) = areas.screen;
     CLICK_THROUGH.store(settings(app).click_through, Ordering::SeqCst);
+    HIDE_WHEN_OFF.store(settings(app).hide_when_screen_off, Ordering::SeqCst);
 
-    let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
+    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
         .title("Lyrics")
         .transparent(true)
         .decorations(false)
@@ -698,8 +878,8 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
                 push_settings(&app, &settings(&app));
                 push_all(&app);
             }
-        })
-        .build()?;
+        });
+    let win = crate::window::shared_environment(app, builder).build()?;
     PASSING.store(true, Ordering::SeqCst);
     win.set_ignore_cursor_events(true)?;
     let _ = win.set_size(LogicalSize::new(width, height));
@@ -723,7 +903,17 @@ fn eval(app: &AppHandle, js: &str) {
 
 fn push_settings(app: &AppHandle, s: &OverlaySettings) {
     let mut value = serde_json::to_value(s).unwrap_or_default();
+    // The page has no use for the saved setups.
+    if let Some(map) = value.as_object_mut() {
+        map.remove("profiles");
+    }
     value["editing"] = json!(is_editing());
+    // No spinning record or visualizer (it still shows while being placed).
+    let low = low_resource(app);
+    value["lowResource"] = json!(low);
+    if low && !is_editing() {
+        value["showVisualizer"] = json!(false);
+    }
     // The artist follows the title until it's been set on its own.
     value["showArtist"] = json!(s.show_artist.unwrap_or(s.show_title));
     // Where the automatic layout goes, relative to the window (the screen).
@@ -744,8 +934,10 @@ pub fn settings_view(app: &AppHandle) -> Value {
     let s = settings(app);
     let mut shown = serde_json::to_value(&s).unwrap_or_default();
     shown["showArtist"] = json!(s.show_artist.unwrap_or(s.show_title));
+    let built_in: Vec<&str> = s.profiles.iter().map(|p| p.name.as_str()).filter(|n| crate::config::is_preset(n)).collect();
     json!({
         "settings": shown,
+        "builtIn": built_in,
         "open": is_open(),
         "editing": is_editing(),
         "monitors": monitors(app).into_iter().map(|(id, label)| json!({ "id": id, "label": label })).collect::<Vec<_>>(),
@@ -776,6 +968,11 @@ pub fn set_part(app: &AppHandle, part: &str, on: bool) {
             *flag = on;
         }
     });
+}
+
+/// "Hide when the screen is off" from the Settings window.
+pub fn set_hide_when_screen_off(app: &AppHandle, on: bool) {
+    change(app, |s| s.hide_when_screen_off = on);
 }
 
 /// Click-through on or off from the Settings window.
@@ -949,6 +1146,25 @@ mod tests {
     use super::*;
 
     const AREA: (f64, f64, f64, f64) = (0.0, 0.0, 1536.0, 816.0);
+
+    #[test]
+    fn a_cover_must_reach_every_edge_of_the_screen() {
+        let screen = (1920, 0, 4140, 1080);
+        assert!(contains(screen, screen));
+        assert!(contains((1900, -10, 4200, 1100), screen));
+        assert!(!contains((0, 0, 1920, 1080), screen));
+        assert!(!contains((1920, 0, 4140, 1040), screen));
+    }
+
+    /// Needs a live cover: run with `--ignored` while one is up on the main screen.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn finds_a_live_cover_on_the_main_screen() {
+        let expected = std::env::var("EXPECT_COVER").as_deref() == Ok("1");
+        // A small area inside the main screen, whatever its resolution.
+        assert_eq!(covered_by_blackout((10, 10, 600, 400)), expected);
+    }
 
     #[test]
     fn presets_sit_inside_the_screen() {

@@ -140,6 +140,7 @@ pub fn model(app: &AppHandle) -> Value {
             check("opt:start_minimized", "Start minimized to tray", opts.start_minimized),
             check("opt:hide_menu", "Hide menu (press Alt to show)", opts.hide_menu),
             check("opt:override_user_agent", "Use Chrome user agent", opts.override_user_agent),
+            check("opt:low_resource", "Low resource mode", opts.low_resource),
         ],
     );
 
@@ -168,12 +169,23 @@ fn overlay_menu(app: &AppHandle) -> Value {
         item("ovl:settings", "More settings…", None),
         sep(),
     ];
+    if !s.profiles.is_empty() {
+        items.insert(2, submenu("Profile", profiles(&s)));
+    }
     let mut shown = s.clone();
     for (id, label) in crate::overlay::PARTS {
         let on = crate::overlay::part_flag(&mut shown, id).map(|f| *f).unwrap_or(false);
         items.push(check(&format!("ovl:show:{id}"), label, on));
     }
     submenu("On-screen display", items)
+}
+
+/// The saved setups of the on-screen display.
+fn profiles(s: &crate::config::OverlaySettings) -> Vec<Value> {
+    s.profiles
+        .iter()
+        .map(|p| radio(&format!("ovl:profile:{}", p.name), &p.name, s.profile.as_deref() == Some(p.name.as_str())))
+        .collect()
 }
 
 /// Which screen the on-screen display goes on.
@@ -253,6 +265,11 @@ pub fn handle(app: &AppHandle, id: &str) {
         "opt:hide_to_tray" => toggle_option(app, |o| &mut o.hide_to_tray),
         "opt:start_minimized" => toggle_option(app, |o| &mut o.start_minimized),
         "opt:hide_menu" => toggle_option(app, |o| &mut o.hide_menu),
+        "opt:low_resource" => {
+            toggle_option(app, |o| &mut o.low_resource);
+            app.state::<Registry>().push(app);
+            crate::overlay::low_resource_changed(app);
+        }
         "opt:override_user_agent" => {
             toggle_option(app, |o| &mut o.override_user_agent);
             // The user agent is fixed when the webview is created.
