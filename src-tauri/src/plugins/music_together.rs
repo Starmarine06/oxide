@@ -26,6 +26,7 @@ struct GuestView {
     queue: Vec<Track>,
     members: Vec<String>,
     rules: Rules,
+    next: Vec<String>,
 }
 
 enum Role {
@@ -100,7 +101,7 @@ fn view(active: &Active) -> Value {
         }),
         Role::Guest { view: Some(v), .. } => json!({
             "active": true, "host": false, "code": code, "link": link, "name": active.name,
-            "members": v.members, "queue": v.queue, "rules": v.rules,
+            "members": v.members, "queue": v.queue, "rules": v.rules, "next": v.next,
         }),
         Role::Guest { view: None, .. } => json!({
             "active": true, "host": false, "connecting": true, "code": code, "link": link, "name": active.name,
@@ -117,8 +118,9 @@ fn push_view(app: &AppHandle, shared: &Shared) {
     window::page_emit(app, "jam", &v);
 }
 
-fn navigate_to(app: &AppHandle, id: &str) {
-    window::page_command(app, "navigate", Some(json!(format!("https://music.youtube.com/watch?v={id}"))));
+/// Have the page play a song, without loading a new page.
+fn play_song(app: &AppHandle, id: &str, t: f64, paused: bool) {
+    window::page_command(app, "jam-play", Some(json!({ "v": id, "t": t, "paused": paused })));
 }
 
 /// Listen to the topic until `run` goes false. `since` is where to start:
@@ -190,7 +192,7 @@ fn on_incoming(app: &AppHandle, shared: &Shared, msg: Msg) {
                 }
             }
             Role::Guest { rev, view, hello, offset, now, .. } => match msg {
-                Msg::State { rev: r, v, t, p, at, q, members, rules, echo } => {
+                Msg::State { rev: r, v, t, p, at, q, members, rules, echo, next } => {
                     // Only the answer to our own hello says anything about our clock.
                     if let Some(e) = echo.filter(|e| e.by == active.name && e.sent == *hello) {
                         if let Some(o) = jam::clock_offset(e.sent, e.host, now_ms()) {
@@ -201,7 +203,7 @@ fn on_incoming(app: &AppHandle, shared: &Shared, msg: Msg) {
                         Next::Nothing
                     } else {
                         *rev = r;
-                        *view = Some(GuestView { queue: q, members, rules });
+                        *view = Some(GuestView { queue: q, members, rules, next });
                         *now = v.clone().map(|v| HostNow { v, t, paused: p, at });
                         match v {
                             Some(v) => Next::Guest(json!({ "v": v, "t": t, "p": p, "at": at, "offset": *offset })),
@@ -269,7 +271,7 @@ fn apply(app: &AppHandle, state: &Value) -> bool {
             false
         }
         _ => {
-            window::page_command(app, "navigate", Some(json!(format!("https://music.youtube.com/watch?v={id}&t={}", t as u64))));
+            play_song(app, id, t, paused);
             true
         }
     }
@@ -338,6 +340,11 @@ impl Plugin for MusicTogether {
                     }
                 });
             }
+            // The host's page reporting what comes after this song.
+            other if other.starts_with("upnext:") => self.set_upcoming(other["upnext:".len()..].split(',').map(String::from).collect()),
+            // A guest pressed Next, or started a song of their own.
+            "skip" => self.guest_left(app, true),
+            "strayed" => self.guest_left(app, false),
             "leave" => {
                 self.leave();
                 push_view(app, &self.0);
@@ -394,8 +401,9 @@ impl Plugin for MusicTogether {
             if let Role::Host(session) = &mut active.role {
                 if change.song {
                     let ended = previous.as_ref().map_or(false, |(id, e, d)| *id != song.video_id && jam::ended_naturally(*e, *d));
-                    // A queued song starting uses up its entry. Otherwise, if
-                    // the last song ran out, the queue goes next.
+                    // A queued song starting uses up its entry. It is next in
+                    // Up next, so the fallback below only runs if the page
+                    // could not put it there.
                     if !session.take_if_head(&song.video_id) && ended {
                         if let Some(next) = session.pop_next() {
                             navigate = Some(next.v);
@@ -415,7 +423,7 @@ impl Plugin for MusicTogether {
         }
         if let Some(id) = navigate {
             // The queued song's own start posts the new state.
-            navigate_to(app, &id);
+            play_song(app, &id, 0.0, false);
         }
         if let Some((relay, topic, text)) = publish {
             publish_text(&relay, &topic, text);
@@ -539,6 +547,44 @@ impl MusicTogether {
         }
     }
 
+    fn set_upcoming(&self, ids: Vec<String>) {
+        let mut guard = self.0.lock().unwrap();
+        let Some(active) = guard.as_mut() else { return };
+        let (relay, topic) = (active.relay.clone(), active.topic.clone());
+        let Role::Host(session) = &mut active.role else { return };
+        let text = session.set_next(ids).then(|| session.encode());
+        drop(guard);
+        if let Some(text) = text {
+            publish_text(&relay, &topic, text);
+        }
+    }
+
+    /// The host's queue decides what plays. A guest's Next moves the host on
+    /// (when everyone controls playback); anything else brings the guest back.
+    fn guest_left(&self, app: &AppHandle, skipped: bool) {
+        let mut skip = None;
+        let mut back = None;
+        {
+            let mut guard = self.0.lock().unwrap();
+            let Some(active) = guard.as_mut() else { return };
+            let Role::Guest { view, now, offset, settle_until, .. } = &mut active.role else { return };
+            if skipped && view.as_ref().map_or(false, |v| v.rules.control == Control::All) {
+                let msg = Msg::Ctl { a: Action::Next, t: 0.0, by: active.name.clone() };
+                skip = serde_json::to_string(&msg).ok().map(|text| (active.relay.clone(), active.topic.clone(), text));
+            } else if let Some(h) = now {
+                *settle_until = now_ms() + 5000;
+                back = Some((h.v.clone(), jam::position(h.t, h.paused, h.at, now_ms(), *offset), h.paused));
+            }
+        }
+        if let Some((relay, topic, text)) = skip {
+            publish_text(&relay, &topic, text);
+        }
+        if let Some((v, t, paused)) = back {
+            play_song(app, &v, t, paused);
+            toast(app, "The host picks what plays. Right-click a song to add it to the queue.");
+        }
+    }
+
     /// Add a song, picked from its menu on the page, to the shared queue.
     fn add_song(&self, app: &AppHandle, v: &str, title: &str) {
         let mut guard = self.0.lock().unwrap();
@@ -621,7 +667,7 @@ impl MusicTogether {
             publish_text(&relay, &topic, text);
         }
         if let Some(id) = play {
-            navigate_to(app, &id);
+            play_song(app, &id, 0.0, false);
         }
         push_view(app, &self.0);
     }

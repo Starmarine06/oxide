@@ -170,6 +170,140 @@ pear.plugin('music-together', {
       ]));
     };
 
+    // ---- the Jam queue lives in YouTube Music's own Up next --------------
+    // BEGIN up-next
+    // Songs go right after the playing one, so Next and a song ending move to
+    // them with no page load. This uses the page's own queue store.
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const upNext = () => {
+      const el = document.querySelector('#queue');
+      const store = el?.queue?.store?.store;
+      const app = document.querySelector('ytmusic-app');
+      const player = document.querySelector('#movie_player');
+      if (!store || !el.dispatch || !app?.networkManager?.fetch || !player?.getVideoData) return null;
+      const q = () => store.getState().queue;
+      const idOf = (it) => (it.playlistPanelVideoRenderer
+        || it.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer)?.videoId;
+      return {
+        player,
+        ids: () => q().items.map(idOf),
+        // What plays after this song, autoplay included.
+        coming: () => q().items.slice(q().selectedItemIndex + 1).concat(q().automixItems || []).map(idOf).filter(Boolean),
+        selected: () => q().selectedItemIndex,
+        current: () => player.getVideoData()?.video_id,
+        remove: (index) => el.dispatch({ type: 'REMOVE_ITEM', payload: index }),
+        async insert(v, index) {
+          const res = await app.networkManager.fetch('music/get_queue', { queueContextParams: q().queueContextParams, videoIds: [v] });
+          const items = (res?.queueDatas || []).map((d) => d.content).filter(Boolean);
+          if (!items.length) return false;
+          el.dispatch({ type: 'ADD_ITEMS', payload: { nextQueueItemId: q().nextQueueItemId, index, items, shuffleEnabled: false, shouldAssignIds: true } });
+          return true;
+        },
+      };
+    };
+
+    // The songs this panel put in Up next, so only those are ever taken out.
+    let mirrored = [];
+    const unplayable = new Set();
+    let wanted = [];
+    let hostNext = []; // guests only: what the host plays after this song
+    let reported = ''; // host only: the upcoming songs last sent
+    let syncing = false;
+    let again = false;
+    const mirror = async () => {
+      if (syncing) { again = true; return; }
+      syncing = true;
+      try {
+        do {
+          again = false;
+          const u = upNext();
+          if (!u || u.selected() < 0 || !u.ids().length) break;
+          // The front song has started; the host hasn't dropped it yet.
+          const queued = wanted[0] === u.current() ? wanted.slice(1) : wanted;
+          // The host's list may be a song or two old.
+          const ahead = hostNext.slice(hostNext.indexOf(u.current()) + 1);
+          const coming = [...new Set([...queued, ...ahead])];
+          const want = coming.filter((v) => !unplayable.has(v));
+          const after = () => u.ids().slice(u.selected() + 1);
+          // Take out what left the Jam queue.
+          for (const v of mirrored) {
+            if (wanted.includes(v) || coming.includes(v)) continue;
+            const i = after().indexOf(v);
+            if (i >= 0) u.remove(u.selected() + 1 + i);
+          }
+          for (let i = 0; i < want.length; i++) {
+            const list = after();
+            if (list[i] === want[i]) continue;
+            const old = mirrored.includes(want[i]) ? list.indexOf(want[i], i + 1) : -1;
+            if (old >= 0) u.remove(u.selected() + 1 + old);
+            if (!(await u.insert(want[i], u.selected() + 1 + i))) { unplayable.add(want[i]); again = true; break; }
+          }
+          mirrored = want;
+        } while (again);
+        const host = state.active && state.host ? upNext() : null;
+        const list = host ? host.coming().slice(0, 5).join(',') : '';
+        if (list && list !== reported) { reported = list; ACTION('upnext:' + list); }
+      } catch (e) {
+        console.error('[oxide] jam up next', e);
+      } finally {
+        syncing = false;
+      }
+    };
+
+    // Play a song the Jam asked for, without loading a new page if possible.
+    // True while the Jam itself is changing songs.
+    let following = false;
+    let last = null;
+    const play = async ({ v, t = 0, paused = false }) => {
+      following = true;
+      const asked = Date.now();
+      const url = 'https://music.youtube.com/watch?v=' + v + (t >= 1 ? '&t=' + Math.floor(t) : '');
+      try {
+        const u = upNext();
+        if (!u || u.selected() < 0 || !u.ids().length) { location.href = url; return; }
+        if (u.current() !== v) {
+          const next = u.selected() + 1;
+          if (u.ids()[next] !== v && !(await u.insert(v, next))) { location.href = url; return; }
+          u.player.nextVideo();
+          for (let i = 0; i < 40 && u.current() !== v; i++) await wait(250);
+          if (u.current() !== v) { location.href = url; return; }
+        }
+        // A seek sent while the song is still loading is dropped, so check it.
+        for (let i = 0; t >= 1 && i < 20; i++) {
+          const target = t + (paused ? 0 : (Date.now() - asked) / 1000);
+          if (Math.abs(u.player.getCurrentTime() - target) < 2) break;
+          if (u.player.getDuration() > 0) u.player.seekTo(target, true);
+          await wait(300);
+        }
+        if (paused) u.player.pauseVideo(); else u.player.playVideo();
+      } catch (e) {
+        console.error('[oxide] jam play', e);
+        location.href = url;
+      } finally {
+        following = false;
+        last = null;
+      }
+    };
+
+    // Notice a guest leaving the host's song: Next lands on the song that was
+    // next in line, anything else is a song of their own.
+    const watchSong = () => {
+      const u = upNext();
+      if (!u || following || u.player.classList?.contains('ad-showing')) return;
+      const id = u.current();
+      if (!id) return;
+      if (last && id !== last.id && state.active && !state.host && !state.connecting) {
+        const ranOut = last.duration > 0 && last.time >= last.duration - 3;
+        if (!ranOut) ACTION(id === last.next ? 'skip' : 'strayed');
+      }
+      last = { id, time: u.player.getCurrentTime(), duration: u.player.getDuration(), next: u.ids()[u.selected() + 1] };
+    };
+    // END up-next
+    ctx.command('jam-play', play);
+    // YouTube Music rebuilds Up next when the listener starts something else.
+    ctx.interval(mirror, 2000);
+    ctx.interval(watchSong, 500);
+
     // ---- "Add to Jam queue" in a song's own menu -------------------------
 
     // The song whose menu was last asked for (right-click or its menu button).
@@ -217,6 +351,10 @@ pear.plugin('music-together', {
     ctx.on('jam', (s) => {
       const wasActive = state.active;
       state = s || { active: false };
+      wanted = state.active ? (state.queue || []).map((t) => t.v) : [];
+      hostNext = state.active && !state.host ? state.next || [] : [];
+      if (!state.active) reported = '';
+      if (!state.connecting) mirror();
       // Open the panel when a Jam begins; close it when it ends.
       if (state.active && !wasActive) { open = true; tab = 'queue'; }
       if (!state.active && wasActive) open = false;

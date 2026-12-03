@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 pub const MAX_MESSAGE_BYTES: usize = 3800;
 pub const MAX_QUEUE: usize = 50;
 pub const MAX_MEMBERS: usize = 10;
+/// How many of the host's upcoming songs guests are told about.
+pub const MAX_AHEAD: usize = 5;
 const MAX_TITLE: usize = 40;
 const MAX_NAME: usize = 20;
 
@@ -82,6 +84,9 @@ pub enum Msg {
         rules: Rules,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         echo: Option<Echo>,
+        /// The host's next few songs, so guests can load them early.
+        #[serde(default)]
+        next: Vec<String>,
     },
     /// Guest to host. `sent` is the guest's clock, so the host can echo it.
     Hello {
@@ -116,6 +121,9 @@ pub struct Session {
     pub queue: Vec<Track>,
     pub members: Vec<String>,
     pub rules: Rules,
+    pub next: Vec<String>,
+    /// The upcoming songs last posted just for their own sake.
+    told: Vec<String>,
 }
 
 pub fn valid_video_id(id: &str) -> bool {
@@ -129,7 +137,7 @@ fn clean(s: &str, max: usize) -> String {
 
 impl Session {
     pub fn new(rules: Rules) -> Self {
-        Self { rev: 0, now: None, t: 0.0, paused: true, at: 0, queue: Vec::new(), members: Vec::new(), rules }
+        Self { rev: 0, now: None, t: 0.0, paused: true, at: 0, queue: Vec::new(), members: Vec::new(), rules, next: Vec::new(), told: Vec::new() }
     }
 
     /// Apply a guest's request under the current rules.
@@ -219,6 +227,20 @@ impl Session {
         Some(t)
     }
 
+    /// Record the host's upcoming songs. True when guests need telling now:
+    /// the next two aren't in what they already have. Otherwise the list
+    /// goes out with whatever is posted next.
+    pub fn set_next(&mut self, ids: Vec<String>) -> bool {
+        self.next = ids.into_iter().filter(|v| valid_video_id(v)).take(MAX_AHEAD).collect();
+        let soon = &self.next[..self.next.len().min(2)];
+        if soon.is_empty() || self.told.windows(soon.len()).any(|w| w == soon) {
+            return false;
+        }
+        self.told = self.next.clone();
+        self.bump();
+        true
+    }
+
     pub fn set_rules(&mut self, rules: Rules) {
         if rules != self.rules {
             self.rules = rules;
@@ -264,6 +286,7 @@ impl Session {
                 members: self.members.clone(),
                 rules: self.rules,
                 echo: echo.clone(),
+                next: self.next.clone(),
             };
             let text = serde_json::to_string(&msg).unwrap_or_default();
             if text.len() <= MAX_MESSAGE_BYTES || q.is_empty() {
@@ -687,6 +710,21 @@ mod tests {
         assert_eq!(ask(Local { elapsed: 199.0, paused: true, flipped: true, ..base }), None);
         let paused = HostNow { paused: true, ..host.clone() };
         assert_eq!(guest_request(&paused, Local { flipped: true, ..base }, 3_000, 0), Some((Action::Play, 0.0)));
+    }
+
+    #[test]
+    fn upcoming_songs_are_posted_only_every_few_songs() {
+        let ids: Vec<String> = (0..9).map(|i| format!("song-numbr{i}")).collect();
+        let mut s = Session::new(Rules::default());
+        assert!(s.set_next(ids[0..5].to_vec()), "first list goes at once");
+        assert!(!s.set_next(ids[1..6].to_vec()), "guests already have the next two");
+        assert!(!s.set_next(ids[3..8].to_vec()));
+        assert!(s.set_next(ids[4..9].to_vec()), "running out");
+        assert!(s.set_next(vec![ID.into()]), "a different song is next");
+        assert!(!s.set_next(vec!["bad".into()]));
+        assert!(s.next.is_empty());
+        s.set_next(ids.clone());
+        assert!(matches!(decode(&s.encode()), Some(Msg::State { next, .. }) if next.len() == MAX_AHEAD));
     }
 
     #[test]
