@@ -23,6 +23,7 @@ pub mod discord;
 pub mod downloader;
 pub mod integrations;
 pub mod lyrics;
+pub mod jam;
 pub mod music_together;
 pub mod notifications;
 pub mod page;

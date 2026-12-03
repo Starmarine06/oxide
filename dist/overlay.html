@@ -182,6 +182,8 @@
     font: 500 13px/1 "Segoe UI", system-ui, sans-serif; white-space: nowrap;
   }
   body.editing .editbar { display: flex; }
+  /* Linux desktops keep a panel along the top edge, over this window. */
+  body.linux .editbar { top: 46px; }
   .editbar span { opacity: .85; }
   .editbar button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; font: 600 13px/1 "Segoe UI", system-ui, sans-serif; cursor: pointer; }
   .editbar .ghost { background: rgba(255,255,255,.12); color: #fff; }
@@ -230,6 +232,7 @@
 <div class="guide h" id="guideH"></div>
 <script src="record.js"></script>
 <script>
+  if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) document.body.classList.add("linux");
   // Driven from Rust via eval: oxide.settings(...), oxide.song(...),
   // oxide.set(...) for lyrics, oxide.sync(...) for the clock and
   // oxide.levels(...) for the visualizer.

@@ -531,8 +531,18 @@
       whenReady(tryIt);
     });
 
+    // Resolves once some plugin has built the graph, without building it.
+    // WebKitGTK sends Web Audio through its own sink, which stays silent on
+    // some Bluetooth headphones, so Linux only routes playback through the
+    // graph when an audio plugin needs it.
+    const peek = () => new Promise((resolve) => {
+      const tryIt = () => { if (ctx && element) resolve(ctx); else setTimeout(tryIt, 1000); };
+      tryIt();
+    });
+
     return {
       ready,
+      peek,
       get context() { return ctx; },
       get master() { return master; },
       get analyser() { return analyser; },
@@ -547,6 +557,17 @@
       },
     };
   })();
+
+  // Linux: WebKitGTK can't play YouTube Music's audio without the GStreamer
+  // codec packages. Say so, with the command for this distro, instead of
+  // leaving a player that silently fails. The hint is empty off Linux.
+  if (window.__OXIDE_CODEC_HINT__) {
+    whenReady(() => setTimeout(() => {
+      const ok = window.MediaSource && ['audio/mp4; codecs="mp4a.40.2"', 'audio/webm; codecs="opus"']
+        .every((t) => MediaSource.isTypeSupported(t));
+      if (!ok) toast('No sound? Audio codecs are missing. Run: ' + window.__OXIDE_CODEC_HINT__, 30000);
+    }, 4000));
+  }
 
   // Audio levels for the on-screen lyrics' visualizer: 32 bands from 40 Hz
   // to 12 kHz, about 20 times a second, for as long as the app wants them.

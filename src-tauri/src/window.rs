@@ -61,10 +61,59 @@ fn init_script(app: &AppHandle) -> String {
     let store = app.state::<ConfigStore>();
     let registry = app.state::<Registry>();
     let config = registry.page_config(&store);
+    let codec_hint = serde_json::to_string(&codec_hint()).unwrap_or_else(|_| "\"\"".into());
     format!(
-        "{TITLEBAR_SCRIPT}\nwindow.__PEAR_CONFIG__ = {config};\n{CORE_SCRIPT}\n{plugins}",
+        "{TITLEBAR_SCRIPT}\nwindow.__PEAR_CONFIG__ = {config};\nwindow.__OXIDE_CODEC_HINT__ = {codec_hint};\n{CORE_SCRIPT}\n{plugins}",
         plugins = registry.page_scripts()
     )
+}
+
+/// The command that installs the audio codecs WebKitGTK needs for YouTube
+/// Music, for this Linux distro. Empty on other systems.
+fn codec_hint() -> String {
+    if !cfg!(target_os = "linux") {
+        return String::new();
+    }
+    let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    codec_hint_for(&os_release)
+}
+
+fn codec_hint_for(os_release: &str) -> String {
+    let field = |key: &str| {
+        os_release
+            .lines()
+            .find_map(|l| l.strip_prefix(key).and_then(|v| v.strip_prefix('=')))
+            .map(|v| v.trim().trim_matches('"').to_lowercase())
+            .unwrap_or_default()
+    };
+    let ids = format!("{} {}", field("ID"), field("ID_LIKE"));
+    let has = |name: &str| ids.split_whitespace().any(|i| i == name);
+    if has("fedora") || has("rhel") {
+        "sudo dnf install gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-libav (needs RPM Fusion)"
+    } else if has("arch") {
+        "sudo pacman -S gst-plugins-good gst-plugins-bad gst-libav"
+    } else if has("debian") || has("ubuntu") {
+        "sudo apt install gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
+    } else if has("opensuse") || has("suse") {
+        "sudo zypper install gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-libav"
+    } else {
+        "install the GStreamer good, bad and libav plugin packages"
+    }
+    .to_string()
+}
+
+#[cfg(test)]
+mod codec_hint_tests {
+    use super::codec_hint_for;
+
+    #[test]
+    fn picks_the_install_command_for_the_distro() {
+        assert!(codec_hint_for("NAME=\"Fedora Linux\"\nID=fedora\n").contains("dnf"));
+        assert!(codec_hint_for("ID=ubuntu\nID_LIKE=debian\n").contains("apt"));
+        assert!(codec_hint_for("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n").contains("apt"));
+        assert!(codec_hint_for("ID=manjaro\nID_LIKE=arch\n").contains("pacman"));
+        assert!(codec_hint_for("").contains("GStreamer"));
+    }
 }
 
 pub fn create(app: &AppHandle, url: &str, geometry: Option<Geometry>, visible: bool) -> tauri::Result<WebviewWindow> {

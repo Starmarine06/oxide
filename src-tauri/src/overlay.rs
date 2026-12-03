@@ -110,6 +110,19 @@ pub fn restore(app: &AppHandle) {
         }
     }
     if s.open {
+        // On Linux a window made during startup is never mapped (the main
+        // window isn't up yet), so the overlay stays invisible. Wait for it.
+        #[cfg(target_os = "linux")]
+        {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                if !is_open() {
+                    open(&app);
+                }
+            });
+        }
+        #[cfg(not(target_os = "linux"))]
         open(app);
     }
 }
@@ -881,6 +894,20 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         });
     let win = crate::window::shared_environment(app, builder).build()?;
     PASSING.store(true, Ordering::SeqCst);
+    // A dock-type window is not maximised or kept inside the desktop panels
+    // (a normal one got shrunk to the area beside the dock and top bar, which
+    // pushed the right and bottom of the display off the screen).
+    #[cfg(target_os = "linux")]
+    {
+        let w = win.clone();
+        let _ = win.run_on_main_thread(move || {
+            use gtk::prelude::GtkWindowExt;
+            if let Ok(g) = w.gtk_window() {
+                g.set_type_hint(gtk::gdk::WindowTypeHint::Dock);
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
     win.set_ignore_cursor_events(true)?;
     let _ = win.set_size(LogicalSize::new(width, height));
     let _ = win.set_position(LogicalPosition::new(x, y));
@@ -888,6 +915,11 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         cover_monitor(&win, m);
     }
     win.show()?;
+    // GTK has no window to make click-through until it is shown, and asking
+    // earlier panics (it crashed Oxide on start-up whenever the overlay was
+    // left open).
+    #[cfg(target_os = "linux")]
+    win.set_ignore_cursor_events(true)?;
     update_passing(app);
     watch_cursor(app.clone());
     Ok(())

@@ -85,6 +85,22 @@ npm run build    # installers in target/release/bundle/
 cargo test       # unit tests
 ```
 
+## Linux requirements
+
+YouTube Music streams AAC and Opus, and WebKitGTK only plays them with the GStreamer codec packages installed. The `.deb` pulls them in for you. For the AppImage or `.rpm`, install them yourself or you'll get a window with no sound:
+
+- Debian, Ubuntu: `sudo apt install gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav`
+- Fedora (RPM Fusion enabled): `sudo dnf install gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-libav`
+- Arch: `sudo pacman -S gst-plugins-good gst-plugins-bad gst-libav`
+
+Oxide opens links and folders with `xdg-open`, and registers `oxide://` Jam links with `xdg-mime`. Both come from `xdg-utils`, which the `.deb` pulls in. On a minimal install without it, install it yourself (`sudo apt install xdg-utils`, `sudo dnf install xdg-utils`, `sudo pacman -S xdg-utils`).
+
+Lyrics in Hindi, Tamil, Thai, Korean, Arabic and most other non-Latin scripts show as empty boxes unless the system has fonts for them. The `.deb` recommends the Noto fonts. Elsewhere, install them yourself:
+
+- Debian, Ubuntu: `sudo apt install fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji`
+- Fedora: `sudo dnf install google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts`
+- Arch: `sudo pacman -S noto-fonts noto-fonts-cjk noto-fonts-emoji`
+
 ## Settings
 
 Settings are stored in `config.json` (**App > Open config folder**):

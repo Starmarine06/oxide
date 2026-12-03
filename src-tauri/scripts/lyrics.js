@@ -406,7 +406,9 @@ pear.plugin('synced-lyrics', {
     // engine is set up, so the first song of a session reads as silent at
     // the start. Readings only count once the meter has heard sound before.
     let meterLive = false;
-    pear.audio.ready().then(() => { audioReady = true; });
+    // On Linux, don't force the Web Audio graph on just to time lead-ins.
+    const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+    (isLinux ? pear.audio.peek() : pear.audio.ready()).then(() => { audioReady = true; });
     const loud = (an) => {
       if (!leadBuf || leadBuf.length !== an.fftSize) leadBuf = new Float32Array(an.fftSize);
       an.getFloatTimeDomainData(leadBuf);

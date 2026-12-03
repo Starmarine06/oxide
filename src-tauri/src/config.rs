@@ -26,9 +26,11 @@ impl Default for Options {
         Self {
             hide_to_tray: true,
             start_minimized: false,
-            // WebView2 (Windows) and WKWebView (macOS) are accepted by
-            // YouTube Music as-is; WebKitGTK needs a Chrome user agent.
-            override_user_agent: cfg!(target_os = "linux"),
+            // Off everywhere. YouTube Music accepts each webview as-is, and on
+            // WebKitGTK a Chrome user agent makes YouTube serve a player that
+            // never starts (play does nothing). Turn it on from Options only
+            // if Google sign-in refuses the webview.
+            override_user_agent: false,
             hide_menu: false,
             low_resource: false,
         }
@@ -579,6 +581,12 @@ impl ConfigStore {
 #[cfg(test)]
 mod profile_tests {
     use super::*;
+
+    #[test]
+    fn chrome_user_agent_is_off_by_default() {
+        // On WebKitGTK a Chrome user agent leaves the YouTube player dead.
+        assert!(!Options::default().override_user_agent);
+    }
 
     #[test]
     fn profiles_keep_their_own_look() {

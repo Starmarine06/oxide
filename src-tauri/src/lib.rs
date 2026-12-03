@@ -2,6 +2,8 @@ mod audio_session;
 mod bridge;
 mod config;
 mod library;
+#[cfg(target_os = "linux")]
+mod linux_env;
 mod media;
 mod menu;
 mod overlay;
@@ -15,6 +17,7 @@ mod window;
 use std::path::Path;
 use std::sync::OnceLock;
 use tauri::{Manager, RunEvent};
+use tauri_plugin_deep_link::DeepLinkExt;
 
 use config::ConfigStore;
 use player::PlayerState;
@@ -61,6 +64,8 @@ pub(crate) fn open_url(url: &str) {
 }
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux_env::apply();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("oxide_lib=info")).init();
     let quit_only = std::env::args().any(|a| a == "--quit");
 
@@ -70,10 +75,17 @@ pub fn run() {
             if args.iter().any(|a| a == "--quit") {
                 window::save_geometry(app);
                 app.exit(0);
+            } else if args.iter().any(|a| a == "--toggle-overlay") {
+                // For Wayland, where an app can't grab a global hotkey: bind
+                // `oxide --toggle-overlay` to a key in the system settings.
+                overlay::toggle(app);
             } else {
                 window::show(app);
             }
         }))
+        // `oxide://join/...` links. The single-instance plugin passes a link
+        // opened while Oxide runs to this one, so both cases end in `on_open_url`.
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_notification::init())
         // Downloaded songs for the offline player (library::serve_media).
         .register_asynchronous_uri_scheme_protocol("media", |ctx, request, responder| {
@@ -139,6 +151,37 @@ pub fn run() {
             window::watch_hidden(handle.clone());
             library::check_at_startup(&handle);
             updater::start_background_checks(&handle);
+
+            // Let the system hand `oxide://` links to this app. An installed
+            // package registers it itself; the AppImage and a dev build can't.
+            #[cfg(target_os = "linux")]
+            {
+                linux_env::warn_missing_tools(&handle);
+                linux_env::warn_wayland_hotkeys(&handle);
+                // Registering needs xdg-mime; without it the warning above
+                // already says what to install.
+                if linux_env::on_path("xdg-mime") {
+                    if let Err(e) = handle.deep_link().register_all() {
+                        log::warn!("can't register oxide:// links: {e}");
+                    }
+                }
+            }
+            let on_link = handle.clone();
+            handle.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    plugins::music_together::join_from_url(&on_link, url.as_str());
+                }
+            });
+            // Oxide was started by a link: wait for the page and plugins to be up.
+            if let Ok(Some(urls)) = handle.deep_link().get_current() {
+                let first = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    for url in urls {
+                        plugins::music_together::join_from_url(&first, url.as_str());
+                    }
+                });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

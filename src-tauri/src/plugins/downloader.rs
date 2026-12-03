@@ -65,7 +65,7 @@ impl Plugin for Downloader {
             MenuAction {
                 id: "playlist",
                 label: "Download this playlist or album",
-                accelerator: Some("CmdOrCtrl+Shift+P"),
+                accelerator: Some("CmdOrCtrl+Alt+D"),
             },
             MenuAction {
                 id: "choose-folder",
