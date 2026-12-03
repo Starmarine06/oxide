@@ -56,6 +56,16 @@ pub enum Action {
     Seek,
 }
 
+/// The host's answer to a `Hello`, used to compare the two clocks.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Echo {
+    pub by: String,
+    /// The guest's clock when it said hello.
+    pub sent: u64,
+    /// The host's clock when it answered.
+    pub host: u64,
+}
+
 /// Everything that travels over the relay.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "k", rename_all = "lowercase")]
@@ -70,9 +80,15 @@ pub enum Msg {
         q: Vec<Track>,
         members: Vec<String>,
         rules: Rules,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        echo: Option<Echo>,
     },
-    /// Guest to host.
-    Hello { by: String },
+    /// Guest to host. `sent` is the guest's clock, so the host can echo it.
+    Hello {
+        by: String,
+        #[serde(default)]
+        sent: u64,
+    },
     Add { v: String, title: String, by: String },
     Ctl { a: Action, #[serde(default)] t: f64, by: String },
     Bye { by: String },
@@ -119,7 +135,7 @@ impl Session {
     /// Apply a guest's request under the current rules.
     pub fn handle(&mut self, msg: &Msg) -> Outcome {
         match msg {
-            Msg::Hello { by } => {
+            Msg::Hello { by, .. } => {
                 let name = clean(by, MAX_NAME);
                 if name.is_empty() || self.members.contains(&name) || self.members.len() >= MAX_MEMBERS {
                     // Still publish, so a guest who just joined gets the state.
@@ -227,6 +243,15 @@ impl Session {
     /// The message to publish. Songs are dropped from the end of the queue
     /// until it fits under the relay's size limit.
     pub fn encode(&self) -> String {
+        self.encode_with(None)
+    }
+
+    /// The state, plus the answer to a guest's `Hello`.
+    pub fn encode_reply(&self, by: &str, sent: u64, now: u64) -> String {
+        self.encode_with(Some(Echo { by: clean(by, MAX_NAME), sent, host: now }))
+    }
+
+    fn encode_with(&self, echo: Option<Echo>) -> String {
         let mut q = self.queue.clone();
         loop {
             let msg = Msg::State {
@@ -238,6 +263,7 @@ impl Session {
                 q: q.clone(),
                 members: self.members.clone(),
                 rules: self.rules,
+                echo: echo.clone(),
             };
             let text = serde_json::to_string(&msg).unwrap_or_default();
             if text.len() <= MAX_MESSAGE_BYTES || q.is_empty() {
@@ -368,6 +394,62 @@ pub fn parse_join(input: &str) -> Option<Join> {
     Some(Join { code: code.to_string(), relay })
 }
 
+/// A hello that took longer than this to be answered says nothing useful.
+const MAX_ROUND_TRIP_MS: u64 = 10_000;
+
+/// How far the host's clock is ahead of the guest's, in milliseconds. `sent`
+/// and `received` are the guest's clock, `host` is the host's, and the two
+/// legs through the relay are assumed to take about as long as each other.
+pub fn clock_offset(sent: u64, host: u64, received: u64) -> Option<i64> {
+    let round_trip = received.checked_sub(sent)?;
+    (round_trip <= MAX_ROUND_TRIP_MS).then(|| host as i64 - (sent + round_trip / 2) as i64)
+}
+
+/// Where the host's song is now, in seconds. It was at `t` when the host's
+/// clock read `at`; `now` is the guest's clock and `offset` bridges the two.
+pub fn position(t: f64, paused: bool, at: u64, now: u64, offset: i64) -> f64 {
+    if paused {
+        return t;
+    }
+    t + (now as i64 + offset - at as i64).max(0) as f64 / 1000.0
+}
+
+/// What the host was last heard playing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostNow {
+    pub v: String,
+    pub t: f64,
+    pub paused: bool,
+    pub at: u64,
+}
+
+/// What a guest's player reports after a play, pause or seek.
+#[derive(Debug, Clone, Copy)]
+pub struct Local<'a> {
+    pub v: &'a str,
+    pub elapsed: f64,
+    pub duration: f64,
+    pub paused: bool,
+    /// Play/pause flipped.
+    pub flipped: bool,
+    /// The position jumped.
+    pub jumped: bool,
+}
+
+/// The request a guest should send, if the change was the listener's own.
+/// Changes made to follow the host leave the player matching the host, so
+/// they ask for nothing.
+pub fn guest_request(host: &HostNow, local: Local, now: u64, offset: i64) -> Option<(Action, f64)> {
+    if local.v != host.v || ended_naturally(local.elapsed, local.duration) {
+        return None;
+    }
+    if local.flipped && local.paused != host.paused {
+        return Some((if local.paused { Action::Pause } else { Action::Play }, 0.0));
+    }
+    let expected = position(host.t, host.paused, host.at, now, offset);
+    (local.jumped && (local.elapsed - expected).abs() > 2.5).then_some((Action::Seek, local.elapsed))
+}
+
 /// True when a song has played to its end, so the next one is up.
 pub fn ended_naturally(elapsed: f64, duration: f64) -> bool {
     duration > 0.0 && elapsed >= duration - 3.0
@@ -429,9 +511,9 @@ mod tests {
     #[test]
     fn members_join_and_leave_without_duplicates() {
         let mut s = Session::new(Rules::default());
-        s.handle(&Msg::Hello { by: "Sam".into() });
-        s.handle(&Msg::Hello { by: "Sam".into() });
-        s.handle(&Msg::Hello { by: "Alex".into() });
+        s.handle(&Msg::Hello { by: "Sam".into(), sent: 0 });
+        s.handle(&Msg::Hello { by: "Sam".into(), sent: 0 });
+        s.handle(&Msg::Hello { by: "Alex".into(), sent: 0 });
         assert_eq!(s.members, vec!["Sam", "Alex"]);
         s.handle(&Msg::Bye { by: "Sam".into() });
         assert_eq!(s.members, vec!["Alex"]);
@@ -462,7 +544,7 @@ mod tests {
             s.handle(&Msg::Add { v: ID.into(), title: "Ж".repeat(60), by: format!("guest-with-a-long-name-{i}") });
         }
         for i in 0..MAX_MEMBERS {
-            s.handle(&Msg::Hello { by: format!("member-number-{i:02}-xxxx") });
+            s.handle(&Msg::Hello { by: format!("member-number-{i:02}-xxxx"), sent: 0 });
         }
         let text = s.encode();
         assert!(text.len() <= MAX_MESSAGE_BYTES, "{} bytes", text.len());
@@ -588,5 +670,37 @@ mod tests {
         assert!(ended_naturally(200.0, 200.0));
         assert!(!ended_naturally(60.0, 200.0), "skipped part way");
         assert!(!ended_naturally(5.0, 0.0), "no duration known");
+    }
+
+    #[test]
+    fn a_guest_asks_only_for_its_own_changes() {
+        let host = HostNow { v: ID.into(), t: 10.0, paused: false, at: 1_000 };
+        let base = Local { v: ID, elapsed: 12.0, duration: 200.0, paused: false, flipped: false, jumped: false };
+        let ask = |l: Local| guest_request(&host, l, 3_000, 0);
+        assert_eq!(ask(Local { paused: true, flipped: true, ..base }), Some((Action::Pause, 0.0)));
+        assert_eq!(ask(Local { elapsed: 90.0, jumped: true, ..base }), Some((Action::Seek, 90.0)));
+        // Following the host must not echo back to it.
+        assert_eq!(ask(Local { flipped: true, ..base }), None);
+        assert_eq!(ask(Local { jumped: true, ..base }), None);
+        // Nor another song, or the pause when a song runs out.
+        assert_eq!(ask(Local { v: "bbbbbbbbbbb", paused: true, flipped: true, ..base }), None);
+        assert_eq!(ask(Local { elapsed: 199.0, paused: true, flipped: true, ..base }), None);
+        let paused = HostNow { paused: true, ..host.clone() };
+        assert_eq!(guest_request(&paused, Local { flipped: true, ..base }, 3_000, 0), Some((Action::Play, 0.0)));
+    }
+
+    #[test]
+    fn a_wrong_guest_clock_does_not_move_the_position() {
+        // The guest's clock is 5 s ahead. Each leg through the relay takes 200 ms.
+        let offset = clock_offset(105_000, 100_200, 105_400).unwrap();
+        assert_eq!(offset, -5_000);
+        // 3 s after the host reported 10 s into the song.
+        assert_eq!(position(10.0, false, 100_000, 108_000, offset), 13.0);
+        // And 5 s behind.
+        let offset = clock_offset(95_000, 100_200, 95_400).unwrap();
+        assert_eq!(position(10.0, false, 100_000, 98_000, offset), 13.0);
+        assert_eq!(position(10.0, true, 100_000, 108_000, offset), 10.0, "paused stays put");
+        assert_eq!(clock_offset(0, 100_000, 20_000), None, "too slow to trust");
+        assert_eq!(clock_offset(2_000, 100_000, 1_000), None, "clock jumped back");
     }
 }

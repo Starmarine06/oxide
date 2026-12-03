@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
-use super::jam::{self, Action, Control, Join, Msg, Rules, Session, Track, DEFAULT_RELAY};
+use super::jam::{self, Action, Control, HostNow, Join, Local, Msg, Rules, Session, Track, DEFAULT_RELAY};
 use super::{MenuAction, Plugin};
 use crate::player::{Change, PlayerState, SongInfo};
 use crate::window;
@@ -30,7 +30,11 @@ struct GuestView {
 
 enum Role {
     Host(Session),
-    Guest { rev: u64, view: Option<GuestView> },
+    /// `hello` is when this guest said hello; `offset` is how far the host's
+    /// clock is ahead, zero until the host has answered.
+    /// `now` is what the host is playing; `settle_until` is when a song this
+    /// guest was just sent to has had time to load.
+    Guest { rev: u64, view: Option<GuestView>, hello: u64, offset: i64, now: Option<HostNow>, settle_until: u64 },
 }
 
 struct Active {
@@ -72,7 +76,8 @@ fn publish_text(relay: &str, topic: &str, text: String) {
     let url = format!("{relay}{topic}");
     std::thread::spawn(move || {
         let c = reqwest::blocking::Client::builder().timeout(Duration::from_secs(5)).build().unwrap();
-        if let Err(e) = c.post(url).body(text).send() {
+        // A refused post (the relay's rate limit) is an error too.
+        if let Err(e) = c.post(url).body(text).send().and_then(|r| r.error_for_status()) {
             log::warn!("music together publish: {e}");
         }
     });
@@ -174,18 +179,32 @@ fn on_incoming(app: &AppHandle, shared: &Shared, msg: Msg) {
                     Next::Nothing
                 } else {
                     let out = session.handle(&msg);
-                    Next::Host { command: out.command, publish: out.changed.then(|| (relay, topic, session.encode())) }
+                    let publish = out.changed.then(|| {
+                        let text = match &msg {
+                            Msg::Hello { by, sent } => session.encode_reply(by, *sent, now_ms()),
+                            _ => session.encode(),
+                        };
+                        (relay, topic, text)
+                    });
+                    Next::Host { command: out.command, publish }
                 }
             }
-            Role::Guest { rev, view } => match msg {
-                Msg::State { rev: r, v, t, p, at, q, members, rules } => {
+            Role::Guest { rev, view, hello, offset, now, .. } => match msg {
+                Msg::State { rev: r, v, t, p, at, q, members, rules, echo } => {
+                    // Only the answer to our own hello says anything about our clock.
+                    if let Some(e) = echo.filter(|e| e.by == active.name && e.sent == *hello) {
+                        if let Some(o) = jam::clock_offset(e.sent, e.host, now_ms()) {
+                            *offset = o;
+                        }
+                    }
                     if r < *rev {
                         Next::Nothing
                     } else {
                         *rev = r;
                         *view = Some(GuestView { queue: q, members, rules });
+                        *now = v.clone().map(|v| HostNow { v, t, paused: p, at });
                         match v {
-                            Some(v) => Next::Guest(json!({ "v": v, "t": t, "p": p, "at": at })),
+                            Some(v) => Next::Guest(json!({ "v": v, "t": t, "p": p, "at": at, "offset": *offset })),
                             None => Next::Guest(Value::Null),
                         }
                     }
@@ -206,8 +225,10 @@ fn on_incoming(app: &AppHandle, shared: &Shared, msg: Msg) {
             push_view(app, shared);
         }
         Next::Guest(state) => {
-            if !state.is_null() {
-                apply(app, &state);
+            if !state.is_null() && apply(app, &state) {
+                if let Some(Active { role: Role::Guest { settle_until, .. }, .. }) = shared.lock().unwrap().as_mut() {
+                    *settle_until = now_ms() + 5000;
+                }
             }
             push_view(app, shared);
         }
@@ -224,18 +245,18 @@ fn run_command(app: &AppHandle, action: Action, t: f64) {
     }
 }
 
-/// Bring the local player in line with the host's state.
-fn apply(app: &AppHandle, state: &Value) {
-    let Some(id) = state.get("v").and_then(Value::as_str) else { return };
+/// Bring the local player in line with the host's state. True when that meant
+/// loading another song.
+fn apply(app: &AppHandle, state: &Value) -> bool {
+    let Some(id) = state.get("v").and_then(Value::as_str) else { return false };
     if !jam::valid_video_id(id) {
-        return;
+        return false;
     }
     let paused = state.get("p").and_then(Value::as_bool).unwrap_or(false);
-    let sent_at = state.get("at").and_then(Value::as_u64).unwrap_or_else(now_ms);
-    let mut t = state.get("t").and_then(Value::as_f64).unwrap_or(0.0);
-    if !paused {
-        t += now_ms().saturating_sub(sent_at) as f64 / 1000.0;
-    }
+    let at = state.get("at").and_then(Value::as_u64).unwrap_or_else(now_ms);
+    let offset = state.get("offset").and_then(Value::as_i64).unwrap_or(0);
+    let t = state.get("t").and_then(Value::as_f64).unwrap_or(0.0);
+    let t = jam::position(t, paused, at, now_ms(), offset);
     let current = app.state::<PlayerState>().current_live();
     match current {
         Some(s) if s.video_id == id => {
@@ -245,9 +266,11 @@ fn apply(app: &AppHandle, state: &Value) {
             if s.paused != paused {
                 window::page_command(app, if paused { "pause" } else { "play" }, None);
             }
+            false
         }
         _ => {
             window::page_command(app, "navigate", Some(json!(format!("https://music.youtube.com/watch?v={id}&t={}", t as u64))));
+            true
         }
     }
 }
@@ -263,7 +286,7 @@ impl Plugin for MusicTogether {
         "Listen in sync with friends and build a queue together (a Jam)"
     }
     fn defaults(&self) -> Value {
-        json!({ "enabled": false, "relay": DEFAULT_RELAY })
+        json!({ "enabled": true, "relay": DEFAULT_RELAY })
     }
     fn script(&self) -> Option<&'static str> {
         Some(include_str!("../../scripts/plugins/music-together.js"))
@@ -272,7 +295,6 @@ impl Plugin for MusicTogether {
         vec![
             MenuAction { id: "host", label: "Start a Jam", accelerator: None },
             MenuAction { id: "join", label: "Join a Jam…", accelerator: None },
-            MenuAction { id: "add", label: "Add this song to the Jam queue", accelerator: None },
             MenuAction { id: "toggle-control", label: "Jam: let everyone control playback (toggle)", accelerator: None },
             MenuAction { id: "toggle-add", label: "Jam: let guests add songs (toggle)", accelerator: None },
             MenuAction { id: "set-relay", label: "Jam: relay address…", accelerator: None },
@@ -290,7 +312,6 @@ impl Plugin for MusicTogether {
                     join_via_registry(&app, &code);
                 });
             }
-            "add" => self.add_current(app),
             "toggle-control" => self.change_rules(app, |r| r.control = if r.control == Control::All { Control::Host } else { Control::All }),
             "toggle-add" => self.change_rules(app, |r| r.guests_add = !r.guests_add),
             "set-relay" => {
@@ -323,7 +344,9 @@ impl Plugin for MusicTogether {
                 toast(app, "Left the Jam.");
             }
             other => {
-                if let Some(rest) = other.strip_prefix("join-link:") {
+                if let Some((v, title)) = other.strip_prefix("add-id:").and_then(parse_add) {
+                    self.add_song(app, v, title);
+                } else if let Some(rest) = other.strip_prefix("join-link:") {
                     match jam::parse_join(rest) {
                         Some(j) => self.join(app, j),
                         None => toast(app, "That isn't a valid Jam code or link."),
@@ -349,6 +372,25 @@ impl Plugin for MusicTogether {
             let previous = active.last.replace((song.video_id.clone(), song.elapsed, song.duration));
             let relay = active.relay.clone();
             let topic = active.topic.clone();
+            if let Role::Guest { view, offset, now, settle_until, .. } = &active.role {
+                // With "everyone controls playback" on, a guest's own play,
+                // pause or seek goes to the host.
+                let allowed = view.as_ref().map_or(false, |v| v.rules.control == Control::All);
+                if allowed && !change.song && now_ms() >= *settle_until {
+                    let local = Local {
+                        v: &song.video_id,
+                        elapsed: song.elapsed,
+                        duration: song.duration,
+                        paused: song.paused,
+                        flipped: change.playback,
+                        jumped: change.seek,
+                    };
+                    if let Some((a, t)) = now.as_ref().and_then(|h| jam::guest_request(h, local, now_ms(), *offset)) {
+                        let msg = Msg::Ctl { a, t, by: active.name.clone() };
+                        publish = serde_json::to_string(&msg).ok().map(|text| (relay.clone(), topic.clone(), text));
+                    }
+                }
+            }
             if let Role::Host(session) = &mut active.role {
                 if change.song {
                     let ended = previous.as_ref().map_or(false, |(id, e, d)| *id != song.video_id && jam::ended_naturally(*e, *d));
@@ -382,6 +424,12 @@ impl Plugin for MusicTogether {
             push_view(app, &self.0);
         }
     }
+}
+
+/// `<video id>:<title>`, as the page sends it. Titles may hold colons.
+fn parse_add(rest: &str) -> Option<(&str, &str)> {
+    let (v, title) = rest.split_once(':')?;
+    jam::valid_video_id(v).then_some((v, title))
 }
 
 /// Hand a pasted code or link to the plugin through the registry, so it runs
@@ -468,16 +516,17 @@ impl MusicTogether {
         self.leave();
         let name = format!("Listener-{}", &uuid::Uuid::new_v4().simple().to_string()[..4]);
         let run = Arc::new(AtomicBool::new(true));
+        let hello = now_ms();
         *self.0.lock().unwrap() = Some(Active {
             relay: j.relay.clone(),
             topic: j.code.clone(),
             name: name.clone(),
             run: run.clone(),
-            role: Role::Guest { rev: 0, view: None },
+            role: Role::Guest { rev: 0, view: None, hello, offset: 0, now: None, settle_until: 0 },
             last: None,
         });
         follow(app.clone(), self.0.clone(), j.relay.clone(), j.code.clone(), run, "latest".to_string());
-        publish_msg(&j.relay, &j.code, &Msg::Hello { by: name });
+        publish_msg(&j.relay, &j.code, &Msg::Hello { by: name, sent: hello });
         push_view(app, &self.0);
         toast(app, "Joined the Jam. Following the host.");
     }
@@ -490,12 +539,8 @@ impl MusicTogether {
         }
     }
 
-    /// Add the song that is playing to the shared queue.
-    fn add_current(&self, app: &AppHandle) {
-        let Some(song) = app.state::<PlayerState>().current_live() else {
-            toast(app, "Nothing is playing to add.");
-            return;
-        };
+    /// Add a song, picked from its menu on the page, to the shared queue.
+    fn add_song(&self, app: &AppHandle, v: &str, title: &str) {
         let mut guard = self.0.lock().unwrap();
         let Some(active) = guard.as_mut() else {
             drop(guard);
@@ -506,7 +551,7 @@ impl MusicTogether {
         let topic = active.topic.clone();
         let message = match &mut active.role {
             Role::Host(session) => {
-                if session.host_add(&song.video_id, &song.title, "Host") {
+                if session.host_add(v, title, "Host") {
                     publish_text(&relay, &topic, session.encode());
                     "Added to the Jam queue."
                 } else {
@@ -515,7 +560,7 @@ impl MusicTogether {
             }
             Role::Guest { view, .. } => {
                 if view.as_ref().map_or(true, |v| v.rules.guests_add) {
-                    publish_msg(&relay, &topic, &Msg::Add { v: song.video_id.clone(), title: song.title.clone(), by: active.name.clone() });
+                    publish_msg(&relay, &topic, &Msg::Add { v: v.to_string(), title: title.to_string(), by: active.name.clone() });
                     "Asked the host to add it."
                 } else {
                     "The host has turned off adding songs."
@@ -585,6 +630,14 @@ impl MusicTogether {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_picked_on_the_page_is_read_back() {
+        assert_eq!(parse_add("dQw4w9WgXcQ:Song: the sequel"), Some(("dQw4w9WgXcQ", "Song: the sequel")));
+        assert_eq!(parse_add("dQw4w9WgXcQ:"), Some(("dQw4w9WgXcQ", "")));
+        assert_eq!(parse_add("nope:title"), None);
+        assert_eq!(parse_add("dQw4w9WgXcQ"), None);
+    }
 
     #[test]
     fn codes_are_validated() {
