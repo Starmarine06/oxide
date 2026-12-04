@@ -5,6 +5,7 @@
 
 package com.auramusic.app.ui.screens.playlist
 
+import com.auramusic.app.offline.PlaylistDownloadBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -568,6 +569,7 @@ private fun OnlinePlaylistHeader(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                PlaylistDownloadBar(playlist.id, Modifier.align(Alignment.BottomCenter))
             }
 
             Spacer(modifier = Modifier.height(28.dp))

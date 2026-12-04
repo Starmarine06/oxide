@@ -5,6 +5,7 @@
 
 package com.auramusic.app.ui.player
 
+import com.auramusic.app.lockscreen.StayAwakeButton
 import android.widget.Toast
 import android.provider.Settings
 import android.view.ViewGroup
@@ -124,6 +125,7 @@ import com.auramusic.app.constants.SubtitlesEnabledKey
 import com.auramusic.app.constants.SubtitleLanguageKey
 import com.auramusic.app.constants.SwipeThumbnailKey
 import com.auramusic.app.constants.ThumbnailCornerRadius
+import com.auramusic.app.constants.RecordCoverKey
 import com.auramusic.app.constants.VideoLyricsEnabledKey
 import com.auramusic.app.constants.VideoFitModeKey
 import com.auramusic.app.constants.VideoQuality
@@ -396,6 +398,9 @@ fun Thumbnail(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = if (isLandscape) Arrangement.Center else Arrangement.Top
             ) {
+                // In landscape there is no header, so the screen button stands on its own.
+                if (isLandscape) StayAwakeButton(textBackgroundColor, Modifier.align(Alignment.End))
+
                 // Now Playing header - hide in landscape mode
                 if (!isLandscape) {
                     ThumbnailHeader(
@@ -497,6 +502,8 @@ private fun ThumbnailHeader(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
+        StayAwakeButton(textColor, Modifier.align(Alignment.CenterEnd))
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -630,11 +637,17 @@ private fun ThumbnailItem(
                     item.mediaMetadata.artworkUri?.toString()
                 }
 
-                ThumbnailImage(
-                    artworkUri = artworkUriToUse,
-                    cropArtwork = cropAlbumArt,
-                    videoModeEnabled = videoModeEnabled && item.mediaId == currentMediaId,
-                )
+                val recordCover by rememberPreference(RecordCoverKey, false)
+                val playing by playerConnection.isPlaying.collectAsState()
+                if (recordCover && !videoModeEnabled) {
+                    RecordCover(artworkUriToUse, spinning = playing && item.mediaId == currentMediaId)
+                } else {
+                    ThumbnailImage(
+                        artworkUri = artworkUriToUse,
+                        cropArtwork = cropAlbumArt,
+                        videoModeEnabled = videoModeEnabled && item.mediaId == currentMediaId,
+                    )
+                }
             }
             
             // Cast button at top corner of thumbnail
@@ -966,22 +979,6 @@ private fun ThumbnailImage(
                     contentDescription = null,
                     contentScale = if (cropArtwork) ContentScale.Crop else ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
-                )
-
-                // Subtle gradient overlay for depth and modern look
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.1f),
-                                    Color.Black.copy(alpha = 0.3f)
-                                ),
-                                startY = 0f
-                            )
-                        )
                 )
 
                 // Loading indicator with smooth animation

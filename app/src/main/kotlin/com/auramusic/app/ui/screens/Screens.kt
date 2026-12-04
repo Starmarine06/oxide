@@ -31,6 +31,20 @@ sealed class Screens(
         route = "videos"
     )
 
+    object Jam : Screens(
+        titleId = R.string.jam_title,
+        iconIdInactive = R.drawable.group_outlined,
+        iconIdActive = R.drawable.group,
+        route = "oxide_jam"
+    )
+
+    object Offline : Screens(
+        titleId = R.string.offline_title,
+        iconIdInactive = R.drawable.offline,
+        iconIdActive = R.drawable.offline,
+        route = "offline"
+    )
+
     object Library : Screens(
         titleId = R.string.filter_library,
         iconIdInactive = R.drawable.library_music_outlined,
@@ -39,6 +53,6 @@ sealed class Screens(
     )
 
     companion object {
-        val MainScreens = listOf(Home, Videos, Library)
+        val MainScreens = listOf(Home, Jam, Offline, Library)
     }
 }

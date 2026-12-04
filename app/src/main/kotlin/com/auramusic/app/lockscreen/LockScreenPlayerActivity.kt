@@ -5,6 +5,16 @@
 
 package com.auramusic.app.lockscreen
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
@@ -155,6 +165,9 @@ class LockScreenPlayerActivity : ComponentActivity() {
 
     private var playerConnection by mutableStateOf<PlayerConnection?>(null)
 
+    /** Opened with the in-app button rather than by the screen turning off. */
+    private var manual by mutableStateOf(false)
+
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (service is MusicService.MusicBinder) {
@@ -173,6 +186,7 @@ class LockScreenPlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        manual = intent.getBooleanExtra(EXTRA_MANUAL, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
         } else {
@@ -197,13 +211,20 @@ class LockScreenPlayerActivity : ComponentActivity() {
                     ) {
                         LockScreenPlayer(
                             connection = connection,
+                            manual = manual,
                             onDismiss = ::finish,
-                            onOpenApp = ::openApp,
+                            onOpenApp = if (manual) ::finish else ::openApp,
                         )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        manual = intent.getBooleanExtra(EXTRA_MANUAL, false)
     }
 
     override fun onStart() {
@@ -219,7 +240,10 @@ class LockScreenPlayerActivity : ComponentActivity() {
         // The screen going dark also stops this activity; it must stay for the next wake.
         // Only once the phone is unlocked has it done its job.
         val keyguard = getSystemService(KeyguardManager::class.java)
-        if (!isChangingConfigurations && keyguard?.isKeyguardLocked != true) finish()
+        val screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+        // Opened by hand, it ends when the user leaves it, not when the power button is pressed.
+        val done = if (manual) screenOn else keyguard?.isKeyguardLocked != true
+        if (!isChangingConfigurations && done) finish()
     }
 
     override fun onResume() {
@@ -228,12 +252,14 @@ class LockScreenPlayerActivity : ComponentActivity() {
         // Not checked while the screen is still off, when the keyguard may not have locked yet.
         val keyguard = getSystemService(KeyguardManager::class.java)
         val interactive = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
-        if (interactive && keyguard?.isKeyguardLocked != true) finish()
+        if (!manual && interactive && keyguard?.isKeyguardLocked != true) finish()
     }
 
     /** The user unlocked while this was showing: hand over to the phone. */
     private val unlockReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = finish()
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!manual) finish()
+        }
     }
 
     /** Keeps the screen awake for Always On Display; otherwise the normal screen timeout applies. */
@@ -293,9 +319,12 @@ class LockScreenPlayerActivity : ComponentActivity() {
     }
 
     companion object {
-        fun intent(context: Context) =
+        private const val EXTRA_MANUAL = "manual"
+
+        fun intent(context: Context, manual: Boolean = false) =
             Intent(context, LockScreenPlayerActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .putExtra(EXTRA_MANUAL, manual)
     }
 }
 
@@ -304,6 +333,7 @@ private val Scrim = Color(0xFF0B0B0E)
 @Composable
 private fun LockScreenPlayer(
     connection: PlayerConnection,
+    manual: Boolean,
     onDismiss: () -> Unit,
     onOpenApp: () -> Unit,
 ) {
@@ -329,10 +359,10 @@ private fun LockScreenPlayer(
 
     // Always On Display: after a short idle on the compact view, dim to a burn-in safe clock.
     val aodEnabled by rememberPreference(LockScreenPlayerAodKey, false)
-    var aod by remember { mutableStateOf(false) }
+    var aod by rememberSaveable { mutableStateOf(false) }
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(aodEnabled, expanded, lastTouch, aod) {
-        activity.setAlwaysOn(aodEnabled)
+    LaunchedEffect(manual, aodEnabled, expanded, lastTouch, aod) {
+        activity.setAlwaysOn(manual || aodEnabled)
         if (!aodEnabled || expanded || aod) return@LaunchedEffect
         delay(AOD_IDLE_MS)
         aod = true
@@ -398,6 +428,7 @@ private fun LockScreenPlayer(
                     songId = song.id,
                     accent = accent,
                     isPlaying = isPlaying,
+                    manual = manual,
                     onCollapse = { expanded = false },
                     onOpenApp = onOpenApp,
                 )
@@ -409,6 +440,7 @@ private fun LockScreenPlayer(
                     artwork = song.thumbnailUrl,
                     accent = accent,
                     isPlaying = isPlaying,
+                    manual = manual,
                     onExpand = { expanded = true },
                     onDismiss = onDismiss,
                 )
@@ -434,10 +466,12 @@ private fun AlwaysOnDisplay(
     onWake: () -> Unit,
 ) {
     val (time, date) = rememberClock()
+    val landscape = isLandscape()
     var shift by remember { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(landscape) {
+        val reach = if (landscape) 24 else 60
         while (true) {
-            shift = Offset(Random.nextInt(-24, 25).toFloat(), Random.nextInt(-60, 61).toFloat())
+            shift = Offset(Random.nextInt(-24, 25).toFloat(), Random.nextInt(-reach, reach + 1).toFloat())
             delay(60_000L)
         }
     }
@@ -448,16 +482,18 @@ private fun AlwaysOnDisplay(
             .background(Color.Black)
             .pointerInput(Unit) { detectTapGestures { onWake() } },
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.graphicsLayer {
-                translationX = shift.x.dp.toPx()
-                translationY = shift.y.dp.toPx()
-            },
-        ) {
-            Text(time, color = Color.White.copy(alpha = 0.75f), fontSize = 72.sp, fontWeight = FontWeight.Thin)
-            Text(date, color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
-            Spacer(Modifier.height(36.dp))
+        val drift = Modifier.graphicsLayer {
+            translationX = shift.x.dp.toPx()
+            translationY = shift.y.dp.toPx()
+        }
+        val clock: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(time, color = Color.White.copy(alpha = 0.75f), fontSize = 72.sp, fontWeight = FontWeight.Thin)
+                Text(date, color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
+            }
+        }
+        val player: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -506,6 +542,23 @@ private fun AlwaysOnDisplay(
                 AodControl(R.drawable.skip_next, stringResource(R.string.next)) {
                     connection.seekToNext()
                 }
+            }
+            }
+        }
+        if (landscape) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(56.dp),
+                modifier = drift,
+            ) {
+                clock()
+                player()
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = drift) {
+                clock()
+                Spacer(Modifier.height(36.dp))
+                player()
             }
         }
     }
@@ -581,23 +634,18 @@ private fun CompactView(
     artwork: String?,
     accent: Color,
     isPlaying: Boolean,
+    manual: Boolean,
     onExpand: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val (time, date) = rememberClock()
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxSize()
-            // Tapping anywhere but the pill hands the screen back to the system lock screen.
-            .clickable(interactionSource = null, indication = null, onClick = onDismiss)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Spacer(Modifier.height(72.dp))
-        Text(time, color = Color.White, fontSize = 88.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
-        Text(date, color = Color.White.copy(alpha = 0.85f), fontSize = 17.sp)
-        Spacer(Modifier.weight(1f))
+    val clock: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(time, color = Color.White, fontSize = 88.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+            Text(date, color = Color.White.copy(alpha = 0.85f), fontSize = 17.sp)
+        }
+    }
+    val pill: @Composable () -> Unit = {
         NowBarPill(
             connection = connection,
             title = title,
@@ -609,7 +657,38 @@ private fun CompactView(
             onDismiss = onDismiss,
         )
     }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // On the lock screen a tap outside the pill hands the screen back to the system.
+            // Opened by hand, only the close button does, so a stray touch changes nothing.
+            .clickable(enabled = !manual, interactionSource = null, indication = null, onClick = onDismiss)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        if (isLandscape()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { clock() }
+                Box(Modifier.weight(1f)) { pill() }
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
+                Spacer(Modifier.height(72.dp))
+                clock()
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.padding(bottom = 74.dp)) { pill() }
+            }
+        }
+        if (manual) {
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                RoundButton(R.drawable.close, stringResource(R.string.close), size = 44.dp, container = Color.White.copy(alpha = 0.1f), onClick = onDismiss)
+            }
+        }
+    }
 }
+
+@Composable
+private fun isLandscape(): Boolean =
+    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 @Composable
 private fun NowBarPill(
@@ -625,7 +704,7 @@ private fun NowBarPill(
     val progress = rememberProgress(connection)
     Column(
         modifier = Modifier
-            .padding(start = 14.dp, end = 14.dp, bottom = 88.dp)
+            .padding(horizontal = 14.dp, vertical = 14.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(34.dp))
             .background(Color(0xD91C1C21))
@@ -696,11 +775,12 @@ private fun ExpandedPlayer(
     songId: String,
     accent: Color,
     isPlaying: Boolean,
+    manual: Boolean,
     onCollapse: () -> Unit,
     onOpenApp: () -> Unit,
 ) {
     var showLyrics by rememberPreference(LockScreenPlayerLyricsKey, true)
-    var showQueue by remember { mutableStateOf(false) }
+    var showQueue by rememberSaveable { mutableStateOf(false) }
     val lyrics by connection.currentLyrics.collectAsState(initial = null)
     val lyricsText = remember(lyrics) { lyrics?.lyrics?.trim() }
     // Three states rather than "available or not": lyrics that are still being fetched
@@ -721,29 +801,21 @@ private fun ExpandedPlayer(
 
     BackHandler(enabled = showQueue) { showQueue = false }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 8.dp),
-        ) {
+    val topBar: @Composable () -> Unit = {
             // Top bar: collapse, the time, unlock-and-open.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 RoundButton(R.drawable.expand_more, stringResource(R.string.lock_screen_player_collapse), size = 44.dp, container = Color.White.copy(alpha = 0.1f), onClick = onCollapse)
                 Text(time, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                RoundButton(R.drawable.lock_open, stringResource(R.string.lock_screen_player_open_app), size = 44.dp, container = Color.White.copy(alpha = 0.1f), onClick = onOpenApp)
+                RoundButton(
+                    if (manual) R.drawable.close else R.drawable.lock_open,
+                    stringResource(if (manual) R.string.close else R.string.lock_screen_player_open_app),
+                    size = 44.dp, container = Color.White.copy(alpha = 0.1f), onClick = onOpenApp)
             }
-
-            Spacer(Modifier.height(16.dp))
-
+    }
+    val stage: @Composable (Modifier) -> Unit = { modifier ->
             // Stage: synced lyrics, or the artwork with the title laid over it (One UI 9 style).
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                modifier = modifier
                     .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 24) onCollapse() } },
                 contentAlignment = Alignment.Center,
             ) {
@@ -782,8 +854,9 @@ private fun ExpandedPlayer(
                         }
 
                         LyricsStage.Artwork -> {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(32.dp))) {
+                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                // As big a square as fits, whichever way the phone is held.
+                                Box(Modifier.size(minOf(maxWidth, maxHeight)).clip(RoundedCornerShape(32.dp))) {
                                     AsyncImage(model = artwork, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     Box(
                                         Modifier.fillMaxSize().background(
@@ -800,9 +873,8 @@ private fun ExpandedPlayer(
                     }
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-
+    }
+    val controls: @Composable ColumnScope.() -> Unit = {
             // With lyrics on the stage, the title moves down here next to a thumbnail.
             if (lyricsOnScreen) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
@@ -814,7 +886,8 @@ private fun ExpandedPlayer(
                 }
             }
 
-            OutputChip(accent)
+            // Sideways with lyrics on there is no room for this row as well.
+            if (!(isLandscape() && lyricsOnScreen)) OutputChip(accent)
 
             WaveformSeekBar(connection = connection, songId = songId, accent = accent, isPlaying = isPlaying)
 
@@ -825,7 +898,7 @@ private fun ExpandedPlayer(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             ) {
                 ToggleButton(
-                    icon = if (shuffle) R.drawable.shuffle_on else R.drawable.shuffle,
+                    icon = if (shuffle) R.drawable.shuffle_bold else R.drawable.shuffle,
                     description = stringResource(R.string.shuffle),
                     active = shuffle,
                     accent = accent,
@@ -881,6 +954,46 @@ private fun ExpandedPlayer(
                     accent = accent,
                     onClick = { showQueue = true },
                 )
+            }
+    }
+    val landscape = isLandscape()
+
+    Box(Modifier.fillMaxSize()) {
+        if (landscape) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                stage(Modifier.weight(1f).fillMaxHeight())
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
+                    topBar()
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        content = controls,
+                    )
+                }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 22.dp, vertical = 8.dp),
+            ) {
+                topBar()
+                Spacer(Modifier.height(16.dp))
+                stage(Modifier.weight(1f).fillMaxWidth())
+                Spacer(Modifier.height(16.dp))
+                controls()
             }
         }
 
@@ -963,7 +1076,7 @@ private fun WaveformSeekBar(connection: PlayerConnection, songId: String, accent
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(if (isLandscape()) 28.dp else 44.dp)
                 .pointerInput(progress.duration) {
                     detectTapGestures { offset ->
                         connection.seekTo((offset.x / size.width * progress.duration).toLong())
@@ -1018,7 +1131,7 @@ private fun QueuePanel(connection: PlayerConnection, accent: Color, onClose: () 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.62f)
+            .fillMaxHeight(if (isLandscape()) 0.94f else 0.62f)
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Color(0xF2141418))
             .navigationBarsPadding(),

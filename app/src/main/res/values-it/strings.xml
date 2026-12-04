@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic TV</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">Notifiche dell\'aggiornamento dell\'app</string>
     <string name="update_channel_name">Aggiornamenti</string>
     <string name="new_releases_channel_desc">Notifiche di nuove uscite per gli artisti iscritti</string>

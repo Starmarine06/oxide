@@ -5,6 +5,7 @@
 
 package com.auramusic.app.ui.screens.settings
 
+import com.auramusic.app.update.AppUpdate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -368,7 +369,8 @@ fun AccountSettings(
                             }
                         },
                         onClick = {
-                            uriHandler.openUri(downloadUrl)
+                            onClose()
+                            AppUpdate.offer(releaseInfo)
                         }
                     )
                 }

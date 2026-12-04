@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic TV</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">Aviseringar om appuppdateringar</string>
     <string name="update_channel_name">Uppdateringar</string>
     <string name="new_releases_channel_desc">Aviseringar om nya släpp från artister du följer</string>
@@ -406,7 +406,7 @@
     <string name="queue">Kö</string>
     <string name="queue_all_songs">Alla låtar</string>
     <string name="queue_searched_songs">Sökta låtar</string>
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="video_player">Videospelare</string>
     <string name="video_player_pip">Bild-i-bild</string>
     <string name="video_player_pip_not_supported">Bild-i-bild är inte tillgängligt på den här enheten</string>
@@ -712,9 +712,9 @@
     <string name="enable_voice_commands">Aktivera röstkommandon</string>
     <string name="enable_voice_commands_desc">Aktivera interaktiv röststyrning med animerad visning. Säg kommandon som ”Play”, ”Next” eller ”Search songs”.</string>
     <string name="enable_voice_wake_word">Röstaktivering utan beröring</string>
-    <string name="enable_voice_wake_word_desc">Lyssna kontinuerligt efter ”Hey Aura” för att aktivera röstkommandon utan att röra skärmen. Fungerar när appen är öppen.</string>
+    <string name="enable_voice_wake_word_desc">Lyssna kontinuerligt efter ”Hey Oxide” för att aktivera röstkommandon utan att röra skärmen. Fungerar när appen är öppen.</string>
     <string name="voice_wake_word">Anpassad aktiveringsfras</string>
-    <string name="voice_wake_word_desc">Ange en egen aktiveringsfras (standard: Aura)</string>
+    <string name="voice_wake_word_desc">Ange en egen aktiveringsfras (standard: Oxide)</string>
     <string name="voice_feedback">Röståterkoppling</string>
     <string name="enable_voice_feedback">Aktivera talade svar</string>
     <string name="enable_voice_feedback_desc">Få talade bekräftelser på röstkommandon</string>
@@ -773,18 +773,18 @@
     <string name="youtube_url_column">YouTube-URL-kolumn</string>
     <string name="column_label">Kolumn %d</string>
     <string name="discord_integration">Discord-integration</string>
-    <string name="discord_information">AuraMusic använder biblioteket KizzyRPC för att ange statusen för ditt Discord-konto. Det sker via anslutningen Discord Gateway och kan strida mot Discords användarvillkor. Vi känner dock inte till några fall där konton har stängts av på grund av detta. Använd funktionen på egen risk.\nAuraMusic hämtar bara din token; allt annat lagras lokalt.</string>
+    <string name="discord_information">Oxide använder biblioteket KizzyRPC för att ange statusen för ditt Discord-konto. Det sker via anslutningen Discord Gateway och kan strida mot Discords användarvillkor. Vi känner dock inte till några fall där konton har stängts av på grund av detta. Använd funktionen på egen risk.\nOxide hämtar bara din token; allt annat lagras lokalt.</string>
     <string name="dismiss">Stäng</string>
     <string name="options">Alternativ</string>
     <string name="preview">Förhandsvisning</string>
     <string name="enable_discord_rpc">Aktivera Rich Presence</string>
     <string name="discord_use_details">Använd fältet Details</string>
     <string name="discord_use_details_description">Visa aktuell låt i Discords Details-fält</string>
-    <string name="listening_to_auramusic">Lyssnar på AuraMusic</string>
+    <string name="listening_to_auramusic">Lyssnar på Oxide</string>
     <string name="listen_on_youtube_music">Lyssna på YouTube Music</string>
-    <string name="watching_auramusic">Tittar på AuraMusic</string>
+    <string name="watching_auramusic">Tittar på Oxide</string>
     <string name="watch_on_youtube">Titta på YouTube</string>
-    <string name="visit_auramusic">Besök AuraMusic</string>
+    <string name="visit_auramusic">Besök Oxide</string>
     <string name="lastfm_integration">Last.fm-integration</string>
     <string name="username">Användarnamn</string>
     <string name="password">Lösenord</string>
@@ -890,7 +890,7 @@
     <string name="tap_to_recognize">Tryck för att identifiera</string>
     <string name="listening">Lyssnar…</string>
     <string name="processing">Bearbetar…</string>
-    <string name="play_on_app">Spela upp i AuraMusic</string>
+    <string name="play_on_app">Spela upp i Oxide</string>
     <string name="re_listen">Lyssna igen</string>
     <string name="no_match_found">Ingen träff hittades</string>
     <string name="try_again">Försök igen</string>
@@ -924,9 +924,9 @@
     <string name="wrapped_intro_title">Din månad med musik</string>
     <string name="wrapped_intro_subtitle">Upptäck dina populäraste låtar, artister med mera</string>
     <string name="wrapped_intro_button">Visa min %s</string>
-    <string name="wrapped_logo_content_description">AuraMusic Wrapped</string>
+    <string name="wrapped_logo_content_description">Oxide Wrapped</string>
     <string name="wrapped_thank_you">Tack för att du lyssnar</string>
-    <string name="wrapped_special_thanks">Särskilt tack för att du stöder AuraMusic!</string>
+    <string name="wrapped_special_thanks">Särskilt tack för att du stöder Oxide!</string>
     <string name="wrapped_close">Stäng</string>
     <string name="wrapped_total_songs_title">Totalt antal lyssnade låtar</string>
     <string name="wrapped_total_songs_subtitle">%d låtar</string>
@@ -1003,7 +1003,7 @@
     <string name="changelog">Ändringslogg</string>
     <string name="changelog_empty">Inga versioner ännu</string>
     <string name="view_on_github">Visa på GitHub</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
     <string name="list_bullet">•</string>
     <string name="palette_dynamic">Dynamisk</string>
     <string name="palette_crimson">Karmosinröd</string>
@@ -1032,20 +1032,20 @@
     <string name="cd_palette_item">Färg i paletten</string>
     <string name="cd_back">Tillbaka</string>
     <string name="release_notes">Versionsnyheter</string>
-    <string name="crash_title">AuraMusic har kraschat</string>
+    <string name="crash_title">Oxide har kraschat</string>
     <string name="crash_description">Ett oväntat fel inträffade</string>
     <string name="crash_no_log">Ingen logg tillgänglig</string>
     <string name="crash_report_subject">Kraschrapport</string>
     <string name="crash_share_title">Dela kraschrapport</string>
     <string name="crash_close">Stäng appen</string>
     <string name="crash_share_logs">Dela loggar</string>
-    <string name="download_desc">Hämta %s</string>
+    <string name="download_desc">Hämta</string>
     <string name="download_playlist_desc">Hämta alla låtar i spellistan</string>
     <string name="download_in_progress_desc">Nedladdning pågår</string>
     <string name="remove_download_playlist_desc">Ta bort nedladdade låtar</string>
-    <string name="edit_desc">Redigera %s</string>
-    <string name="delete_desc">Ta bort %s</string>
-    <string name="share_desc">Dela %s</string>
+    <string name="edit_desc">Redigera</string>
+    <string name="delete_desc">Ta bort</string>
+    <string name="share_desc">Dela</string>
     <string name="add_to_queue_desc">Lägg till i kön</string>
     <string name="play_next_desc">Spela upp härnäst</string>
     <string name="add_to_playlist_desc">Lägg till i spellista</string>
@@ -1146,7 +1146,7 @@
     <string name="liked_videos">Gillade videor</string>
     <string name="saved_videos">Sparade videor</string>
     <string name="lock_screen_player">Spelare på låsskärmen</string>
-    <string name="lock_screen_player_desc">Visa AuraMusics egen spelare på låsskärmen medan musik spelas. Tryck på den för att fälla ut den.</string>
+    <string name="lock_screen_player_desc">Visa Oxides egen spelare på låsskärmen medan musik spelas. Tryck på den för att fälla ut den.</string>
     <string name="lock_screen_player_lyrics">Visa låttext på låsskärmen</string>
     <string name="lock_screen_player_lyrics_desc">Synkroniserad låttext i den utfällda spelaren på låsskärmen</string>
     <string name="lock_screen_player_permission">Tillåt visning ovanpå andra appar</string>
@@ -1155,7 +1155,7 @@
     <string name="lock_screen_player_aod_desc">Visa en nedtonad klocka och låten som spelas medan musiken är igång. Drar mer batteri.</string>
     <string name="lock_screen_player_collapse">Fäll ihop</string>
     <string name="lock_screen_player_this_phone">Den här telefonen</string>
-    <string name="lock_screen_player_open_app">Lås upp och öppna AuraMusic</string>
+    <string name="lock_screen_player_open_app">Lås upp och öppna Oxide</string>
     <string name="hide_playlist">Dölj spellista</string>
     <string name="hide">Dölj</string>
     <string name="unhide">Visa igen</string>

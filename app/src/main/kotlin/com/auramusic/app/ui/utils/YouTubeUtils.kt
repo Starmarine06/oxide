@@ -37,17 +37,10 @@ fun String.resize(
 
     if (isYtimg) {
         val target = width ?: height!!
-        return when {
-            target > 480 -> this
-                .replace("hqdefault.jpg", "maxresdefault.jpg")
-                .replace("mqdefault.jpg", "maxresdefault.jpg")
-                .replace("sddefault.jpg", "maxresdefault.jpg")
-                .replace("default.jpg", "maxresdefault.jpg")
-            target > 320 -> this
-                .replace("mqdefault.jpg", "hqdefault.jpg")
-                .replace("default.jpg", "hqdefault.jpg")
-            else -> this
-        }
+        if (target <= 320) return this
+        // One replacement of the whole file name, so doing it twice changes nothing.
+        // hqdefault is there for every video; the larger sizes are not.
+        return replace(Regex("""/(?:(?:hq|mq|sd)?default|(?:maxres){2,}default)\.jpg(?:\?.*)?$"""), "/hqdefault.jpg")
     }
 
     return this

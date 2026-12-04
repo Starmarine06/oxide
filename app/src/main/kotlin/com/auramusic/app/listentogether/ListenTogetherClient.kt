@@ -565,7 +565,7 @@ class ListenTogetherClient @Inject constructor(
             val powerManager = context.getSystemService<PowerManager>()
             wakeLock = powerManager?.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
-                "AuraMusic:ListenTogether"
+                "Oxide:ListenTogether"
             )
         }
         if (wakeLock?.isHeld == false) {

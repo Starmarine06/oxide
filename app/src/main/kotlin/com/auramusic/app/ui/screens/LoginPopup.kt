@@ -112,7 +112,8 @@ fun LoginWebView(
                 accountName = it.name
                 accountEmail = it.email.orEmpty()
                 accountChannelHandle = it.channelHandle.orEmpty()
-                if (signedInReported.getAndSet(true)) {
+                // Close once, the first time the account is known.
+                if (!signedInReported.getAndSet(true)) {
                     onSignedInState.get().invoke()
                 }
             }.onFailure {
@@ -299,6 +300,7 @@ fun LoginPopup(
                 }
 
                 LoginWebView(
+                    onSignedIn = onDismiss,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),

@@ -111,6 +111,21 @@ class AuraMusicWidgetManager @Inject constructor(
         }
     }
 
+    /** A deep shade of the cover, so white text always reads on it. */
+    private fun cardColor(art: Bitmap?): Int {
+        if (art == null) return 0xFF1F1512.toInt()
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(Bitmap.createScaledBitmap(art, 1, 1, true).getPixel(0, 0), hsv)
+        hsv[1] = hsv[1].coerceAtMost(0.7f)
+        hsv[2] = 0.24f
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    private fun RemoteViews.setLike(button: Int, liked: Boolean) {
+        setImageViewResource(button, if (liked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav)
+        setInt(button, "setColorFilter", if (liked) 0xFFFF8A50.toInt() else 0xFFFFFFFF.toInt())
+    }
+
     private fun createRemoteViewsForSize(
         options: Bundle,
         title: String,
@@ -168,12 +183,11 @@ class AuraMusicWidgetManager @Inject constructor(
         }
 
         // Set play/pause icon (dark variant, the button background is a white circle)
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_dark else R.drawable.ic_widget_play_dark
+        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
         views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
 
-        // Set like icon - using nav style (purple) for main widget
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_like_button, likeIcon)
+        views.setLike(R.id.widget_like_button, isLiked)
+        views.setInt(R.id.widget_card, "setColorFilter", cardColor(albumArt))
 
         // Set Progress Level
         if (duration > 0) {
@@ -249,7 +263,7 @@ class AuraMusicWidgetManager @Inject constructor(
         }
 
         // Set play/pause icon - using low style icons
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
+        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
         views.setImageViewResource(R.id.widget_compact_play_pause, playPauseIcon)
 
         // Set click intents
@@ -284,12 +298,11 @@ class AuraMusicWidgetManager @Inject constructor(
         }
 
         // Set play/pause icon - using low style icons
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
+        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
         views.setImageViewResource(R.id.widget_wide_play_pause, playPauseIcon)
 
-        // Set like icon - using navigation style (purple)
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_wide_like_button, likeIcon)
+        views.setLike(R.id.widget_wide_like_button, isLiked)
+        views.setInt(R.id.widget_wide_card, "setColorFilter", cardColor(albumArt))
 
         // Set click intents
         views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())

@@ -5,6 +5,7 @@
 
 package com.auramusic.app.db
 
+import com.auramusic.app.offline.OfflineMember
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -1172,6 +1173,22 @@ interface DatabaseDao {
     @Transaction
     @Query("SELECT * FROM song WHERE isDownloaded = 1 ORDER BY dateDownload")
     fun downloadedSongsByCreateDateAsc(): Flow<List<Song>>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE isDownloaded = 1 OR isLocal = 1 ORDER BY title COLLATE NOCASE")
+    fun offlineSongs(): Flow<List<Song>>
+
+    @Query("SELECT playlist.id AS groupId, playlist.name AS name, playlist_song_map.songId AS songId FROM playlist_song_map JOIN playlist ON playlist.id = playlist_song_map.playlistId JOIN song ON song.id = playlist_song_map.songId WHERE song.isDownloaded = 1 OR song.isLocal = 1 ORDER BY playlist.name COLLATE NOCASE, playlist_song_map.position")
+    fun offlinePlaylists(): Flow<List<OfflineMember>>
+
+    @Query("SELECT album.id AS groupId, album.title AS name, song_album_map.songId AS songId FROM song_album_map JOIN album ON album.id = song_album_map.albumId JOIN song ON song.id = song_album_map.songId WHERE song.isDownloaded = 1 OR song.isLocal = 1 ORDER BY album.title COLLATE NOCASE, song_album_map.`index`")
+    fun offlineAlbums(): Flow<List<OfflineMember>>
+
+    @Query("SELECT event.songId FROM event JOIN song ON song.id = event.songId WHERE song.isDownloaded = 1 OR song.isLocal = 1 GROUP BY event.songId ORDER BY MAX(event.rowId) DESC LIMIT 20")
+    fun offlineRecentIds(): Flow<List<String>>
+
+    @Query("SELECT songId FROM playlist_song_map WHERE playlistId IN (SELECT id FROM playlist WHERE id = :key OR browseId = :key)")
+    fun playlistSongIds(key: String): Flow<List<String>>
 
     @Transaction
     @Query("SELECT * FROM song WHERE isDownloaded = 1 ORDER BY title")

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App name -->
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic Tv</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">App update notifications</string>
     <string name="update_channel_name">Updates</string>
     <string name="new_releases_channel_desc">New release notifications for subscribed artists</string>
@@ -426,7 +426,7 @@
     <string name="queue_all_songs">All songs</string>
     <string name="queue_searched_songs">Searched songs</string>
     <!-- Notification name -->
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="video_player">Video player</string>
     <string name="video_player_pip">Picture in picture</string>
     <string name="video_player_pip_not_supported">Picture in picture is not available on this device</string>
@@ -738,9 +738,9 @@
     <string name="enable_voice_commands">Enable voice commands</string>
     <string name="enable_voice_commands_desc">Enable interactive voice control with animated overlay. Say commands like \"Play\", \"Next\", or \"Search songs\".</string>
     <string name="enable_voice_wake_word">Hands-free wake word</string>
-    <string name="enable_voice_wake_word_desc">Continuously listen for \"Hey Aura\" to activate voice commands without touching the screen. Works while the app is open.</string>
+    <string name="enable_voice_wake_word_desc">Continuously listen for \"Hey Oxide\" to activate voice commands without touching the screen. Works while the app is open.</string>
     <string name="voice_wake_word">Custom wake word</string>
-    <string name="voice_wake_word_desc">Set your custom wake word (default: Aura)</string>
+    <string name="voice_wake_word_desc">Set your custom wake word (default: Oxide)</string>
     <!-- Voice feedback -->
     <string name="voice_feedback">Voice Feedback</string>
     <string name="enable_voice_feedback">Enable voice responses</string>
@@ -806,18 +806,18 @@
     <string name="column_label">Column %d</string>
     <!-- Discord -->
     <string name="discord_integration">Discord Integration</string>
-    <string name="discord_information">AuraMusic uses the KizzyRPC library to set your Discord account\'s status. This involves using the Discord Gateway connection, which may be considered a violation of Discord\'s TOS. However, there are no known cases of user accounts being suspended for this reason. Use at your own risk.\nAuraMusic will only extract your token, and everything else is stored locally.</string>
+    <string name="discord_information">Oxide uses the KizzyRPC library to set your Discord account\'s status. This involves using the Discord Gateway connection, which may be considered a violation of Discord\'s TOS. However, there are no known cases of user accounts being suspended for this reason. Use at your own risk.\nOxide will only extract your token, and everything else is stored locally.</string>
     <string name="dismiss">Dismiss</string>
     <string name="options">Options</string>
     <string name="preview">Preview</string>
     <string name="enable_discord_rpc">Enable Rich Presence</string>
     <string name="discord_use_details">Use details field</string>
     <string name="discord_use_details_description">Show current song in Discord details</string>
-    <string name="listening_to_auramusic">Listening to AuraMusic</string>
+    <string name="listening_to_auramusic">Listening to Oxide</string>
     <string name="listen_on_youtube_music">Listen on YouTube Music</string>
-    <string name="watching_auramusic">Watching AuraMusic</string>
+    <string name="watching_auramusic">Watching Oxide</string>
     <string name="watch_on_youtube">Watch on YouTube</string>
-    <string name="visit_auramusic">Visit AuraMusic</string>
+    <string name="visit_auramusic">Visit Oxide</string>
     <!-- Last.fm -->
     <string name="lastfm_integration">Last.fm Integration</string>
     <string name="username">Username</string>
@@ -926,7 +926,7 @@
     <string name="tap_to_recognize">Tap to recognize</string>
     <string name="listening">Listening…</string>
     <string name="processing">Processing…</string>
-    <string name="play_on_app">Play on AuraMusic</string>
+    <string name="play_on_app">Play on Oxide</string>
     <string name="re_listen">Listen again</string>
     <string name="no_match_found">No match found</string>
     <string name="try_again">Try again</string>
@@ -963,9 +963,9 @@
     <string name="wrapped_intro_title">Your month in music</string>
     <string name="wrapped_intro_subtitle">Discover your top songs, artists, and more</string>
     <string name="wrapped_intro_button">See my %s</string>
-    <string name="wrapped_logo_content_description">AuraMusic Wrapped</string>
+    <string name="wrapped_logo_content_description">Oxide Wrapped</string>
     <string name="wrapped_thank_you">Thank you for listening</string>
-    <string name="wrapped_special_thanks">Special thanks to you for supporting AuraMusic!</string>
+    <string name="wrapped_special_thanks">Special thanks to you for supporting Oxide!</string>
     <string name="wrapped_close">Close</string>
     <string name="wrapped_total_songs_title">Total songs listened</string>
     <string name="wrapped_total_songs_subtitle">%d songs</string>
@@ -1046,7 +1046,7 @@
     <string name="changelog">Changelog</string>
     <string name="changelog_empty">No releases yet</string>
     <string name="view_on_github">View on GitHub</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
     <string name="list_bullet">•</string>
     <!-- Theme colors -->
     <string name="palette_dynamic">Dynamic</string>
@@ -1079,7 +1079,7 @@
     <!-- Release notes -->
     <string name="release_notes">Release notes</string>
     <!-- Crash reporter -->
-    <string name="crash_title">AuraMusic has crashed</string>
+    <string name="crash_title">Oxide has crashed</string>
     <string name="crash_description">An unexpected error occurred</string>
     <string name="crash_no_log">No log available</string>
     <string name="crash_report_subject">Crash report</string>
@@ -1087,13 +1087,13 @@
     <string name="crash_close">Close app</string>
     <string name="crash_share_logs">Share logs</string>
     <!-- Download descriptions -->
-    <string name="download_desc">Download %s</string>
+    <string name="download_desc">Save it for offline listening</string>
     <string name="download_playlist_desc">Download all songs in playlist</string>
     <string name="download_in_progress_desc">Download in progress</string>
     <string name="remove_download_playlist_desc">Remove downloaded songs</string>
-    <string name="edit_desc">Edit %s</string>
-    <string name="delete_desc">Delete %s</string>
-    <string name="share_desc">Share %s</string>
+    <string name="edit_desc">Change its name</string>
+    <string name="delete_desc">Remove it for good</string>
+    <string name="share_desc">Send someone the link</string>
     <string name="add_to_queue_desc">Add to queue</string>
     <string name="play_next_desc">Play next</string>
     <string name="add_to_playlist_desc">Add to playlist</string>
@@ -1203,7 +1203,7 @@
     <string name="liked_videos">Liked videos</string>
     <string name="saved_videos">Saved videos</string>
     <string name="lock_screen_player">Lock screen player</string>
-    <string name="lock_screen_player_desc">Show AuraMusic\'s own player on the lock screen while music plays. Tap it to expand.</string>
+    <string name="lock_screen_player_desc">Show Oxide\'s own player on the lock screen while music plays. Tap it to expand.</string>
     <string name="lock_screen_player_lyrics">Show lyrics on lock screen</string>
     <string name="lock_screen_player_lyrics_desc">Synced lyrics in the expanded lock screen player</string>
     <string name="lock_screen_player_permission">Allow display over other apps</string>
@@ -1212,7 +1212,7 @@
     <string name="lock_screen_player_aod_desc">Keep a dim clock and the playing song on screen while music plays. Uses more battery.</string>
     <string name="lock_screen_player_collapse">Collapse</string>
     <string name="lock_screen_player_this_phone">This phone</string>
-    <string name="lock_screen_player_open_app">Unlock and open AuraMusic</string>
+    <string name="lock_screen_player_open_app">Unlock and open Oxide</string>
     <string name="hide_playlist">Hide playlist</string>
     <string name="hide">Hide</string>
     <string name="unhide">Unhide</string>

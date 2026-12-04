@@ -185,7 +185,7 @@ fun PrivacySettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.search_history),
@@ -218,7 +218,7 @@ fun PrivacySettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.misc),

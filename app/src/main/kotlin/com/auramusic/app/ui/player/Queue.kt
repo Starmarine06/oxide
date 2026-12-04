@@ -5,6 +5,16 @@
 
 package com.auramusic.app.ui.player
 
+import com.auramusic.app.ui.component.HardwareIntegrationDialog
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.text.font.FontWeight
+import com.auramusic.app.oxidejam.JamController
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -147,9 +157,8 @@ fun Queue(
     textButtonColor: Color,
     iconButtonColor: Color,
     pureBlack: Boolean,
-    showInlineLyrics: Boolean,
+    lyricsContent: @Composable () -> Unit,
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
-    onToggleLyrics: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -210,6 +219,20 @@ fun Queue(
     val snackbarHostState = remember { SnackbarHostState() }
     var dismissJob: Job? by remember { mutableStateOf(null) }
 
+    // One sheet, two things in it. Whichever label the finger lands on decides.
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    SideEffect { state.skipPeek = lyricsOpen }
+    fun choose(lyrics: Boolean) {
+        lyricsOpen = lyrics
+        state.skipPeek = lyrics
+    }
+    fun Modifier.opensLyrics(lyrics: Boolean) = pointerInput(lyrics) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            choose(lyrics)
+        }
+    }
+
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var sleepTimerValue by remember { mutableFloatStateOf(30f) }
     val sleepTimerEnabled = remember(
@@ -240,141 +263,76 @@ fun Queue(
             Box(Modifier.fillMaxSize().background(Color.Unspecified))
         },
         collapsedContent = {
+            // A swipe from anywhere else on the bar opens the queue.
+            Box(Modifier.fillMaxSize().opensLyrics(false))
             if (useNewPlayerDesign) {
-                // New design
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 30.dp, vertical = 12.dp)
+                        .padding(horizontal = 18.dp, vertical = 8.dp)
                         .windowInsetsPadding(
                             WindowInsets.systemBars.only(
                                 WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
                             ),
                         ),
                 ) {
-                    val buttonSize = 42.dp
-                    val iconSize = 24.dp
-                    val queueShape = RoundedCornerShape(
-                        topStart = 50.dp, bottomStart = 50.dp,
-                        topEnd = 3.dp, bottomEnd = 3.dp
-                    )
-                    val middleShape = RoundedCornerShape(3.dp)
-                    val repeatShape = RoundedCornerShape(
-                        topStart = 3.dp, bottomStart = 3.dp,
-                        topEnd = 50.dp, bottomEnd = 50.dp
-                    )
-
-                    PlayerQueueButton(
-                        icon = R.drawable.queue_music,
-                        onClick = { state.expandSoft() },
-                        isActive = false,
-                        shape = queueShape,
-                        modifier = Modifier.size(buttonSize),
-                        textButtonColor = textButtonColor,
-                        iconButtonColor = iconButtonColor,
-                        iconSize = iconSize,
-                        textBackgroundColor = TextBackgroundColor,
-                        playerBackground = playerBackground
-                    )
-
-                    val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
-                    PlayerQueueButton(
-                        icon = R.drawable.shuffle,
+                    IconButton(
                         onClick = {
-                            playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
+                            choose(false)
+                            state.expandSoft()
                         },
-                        isActive = shuffleModeEnabled,
-                        enabled = !isListenTogetherGuest,
-                        shape = middleShape,
-                        modifier = Modifier.size(buttonSize),
-                        textButtonColor = textButtonColor,
-                        iconButtonColor = iconButtonColor,
-                        iconSize = iconSize,
-                        textBackgroundColor = TextBackgroundColor,
-                        playerBackground = playerBackground
-                    )
-
-                    PlayerQueueButton(
-                        icon = when (repeatMode) {
-                            Player.REPEAT_MODE_ALL -> R.drawable.repeat
-                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                            else -> R.drawable.repeat
-                        },
-                        onClick = {
-                            playerConnection.player.toggleRepeatMode()
-                        },
-                        isActive = repeatMode != Player.REPEAT_MODE_OFF,
-                        enabled = !isListenTogetherGuest,
-                        shape = middleShape,
-                        modifier = Modifier.size(buttonSize),
-                        textButtonColor = textButtonColor,
-                        iconButtonColor = iconButtonColor,
-                        iconSize = iconSize,
-                        textBackgroundColor = TextBackgroundColor,
-                        playerBackground = playerBackground
-                    )
-
-                    PlayerQueueButton(
-                        icon = R.drawable.lyrics,
-                        onClick = onToggleLyrics,
-                        isActive = showInlineLyrics,
-                        shape = middleShape,
-                        modifier = Modifier.size(buttonSize),
-                        textButtonColor = textButtonColor,
-                        iconButtonColor = iconButtonColor,
-                        iconSize = iconSize,
-                        textBackgroundColor = TextBackgroundColor,
-                        playerBackground = playerBackground
-                    )
-
-                    PlayerQueueButton(
-                        icon = R.drawable.bedtime,
-                        onClick = { showSleepTimerDialog = true },
-                        isActive = sleepTimerEnabled,
-                        enabled = !isListenTogetherGuest,
-                        shape = repeatShape,
-                        modifier = Modifier.size(buttonSize),
-                        textButtonColor = textButtonColor,
-                        iconButtonColor = iconButtonColor,
-                        iconSize = iconSize,
-                        textBackgroundColor = TextBackgroundColor,
-                        playerBackground = playerBackground
-                    )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Box(
-                        modifier = Modifier
-                            .size(buttonSize)
-                            .clip(CircleShape)
-                            .background(textButtonColor)
-                            .clickable {
-                                menuState.show {
-                                    PlayerMenu(
-                                        mediaMetadata = mediaMetadata,
-                                        navController = navController,
-                                        playerBottomSheetState = playerBottomSheetState,
-                                        onShowDetailsDialog = {
-                                            mediaMetadata?.id?.let {
-                                                bottomSheetPageState.show {
-                                                    ShowMediaInfo(it)
-                                                }
-                                            }
-                                        },
-                                        onDismiss = menuState::dismiss
-                                    )
-                                }
-                            },
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier.align(Alignment.CenterStart).opensLyrics(false),
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.more_vert),
-                            contentDescription = null,
-                            modifier = Modifier.size(iconSize),
-                            tint = iconButtonColor
+                            painter = painterResource(R.drawable.queue_music),
+                            contentDescription = stringResource(R.string.queue),
+                            tint = TextBackgroundColor,
                         )
+                    }
+                    TextButton(
+                        onClick = {
+                            choose(true)
+                            state.expandSoft()
+                        },
+                        modifier = Modifier.align(Alignment.Center).opensLyrics(true),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lyrics),
+                            color = TextBackgroundColor,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(modifier = Modifier.align(Alignment.CenterEnd)) {
+                        IconButton(onClick = { showSleepTimerDialog = true }, enabled = !isListenTogetherGuest) {
+                            Icon(
+                                painter = painterResource(R.drawable.bedtime),
+                                contentDescription = stringResource(R.string.sleep_timer),
+                                tint = if (sleepTimerEnabled) MaterialTheme.colorScheme.primary else TextBackgroundColor,
+                            )
+                        }
+                        IconButton(onClick = {
+                            menuState.show {
+                                PlayerMenu(
+                                    mediaMetadata = mediaMetadata,
+                                    navController = navController,
+                                    playerBottomSheetState = playerBottomSheetState,
+                                    onShowDetailsDialog = {
+                                        mediaMetadata?.id?.let {
+                                            bottomSheetPageState.show {
+                                                ShowMediaInfo(it)
+                                            }
+                                        }
+                                    },
+                                    onDismiss = menuState::dismiss
+                                )
+                            }
+                        }) {
+                            Icon(
+                                painter = painterResource(R.drawable.more_vert),
+                                contentDescription = stringResource(R.string.more_options),
+                                tint = TextBackgroundColor,
+                            )
+                        }
                     }
                 }
                 } else {
@@ -391,8 +349,11 @@ fun Queue(
                             ),
                     ) {
                         TextButton(
-                                onClick = { state.expandSoft() },
-                            modifier = Modifier
+                            onClick = {
+                                choose(false)
+                                state.expandSoft()
+                            },
+                            modifier = Modifier.opensLyrics(false),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -416,7 +377,13 @@ fun Queue(
                             }
                         }
 
-                        TextButton(onClick = onToggleLyrics) {
+                        TextButton(
+                            onClick = {
+                                choose(true)
+                                state.expandSoft()
+                            },
+                            modifier = Modifier.opensLyrics(true),
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
@@ -425,12 +392,12 @@ fun Queue(
                                     painter = painterResource(id = R.drawable.lyrics),
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
-                                    tint = if (showInlineLyrics) MaterialTheme.colorScheme.primary else TextBackgroundColor
+                                    tint = TextBackgroundColor
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(id = R.string.lyrics),
-                                    color = if (showInlineLyrics) MaterialTheme.colorScheme.primary else TextBackgroundColor,
+                                    color = TextBackgroundColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
@@ -504,8 +471,33 @@ fun Queue(
             }
         },
     ) {
+        if (lyricsOpen) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    // White lyrics need a dark sheet when the player has art behind it.
+                    .background(
+                        if (playerBackground == PlayerBackgroundStyle.DEFAULT) MaterialTheme.colorScheme.surfaceContainer
+                        else Color.Black,
+                    )
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .nestedScroll(state.preUpPostDownNestedScrollConnection),
+            ) {
+                LyricsHeader(
+                    song = mediaMetadata,
+                    isPlaying = isPlaying,
+                    tint = TextBackgroundColor,
+                    onClose = state::collapseSoft,
+                    onPlayPause = playerConnection::togglePlayPause,
+                )
+                Box(Modifier.weight(1f)) { lyricsContent() }
+            }
+            return@BottomSheet
+        }
         val queueTitle by playerConnection.queueTitle.collectAsState()
         val queueWindows by playerConnection.queueWindows.collectAsState()
+        val jam by JamController.state.collectAsState()
+        val jamSongs = remember(jam.queue) { jam.queue.map { it.id }.toSet() }
         val automix by playerConnection.service.automixItems.collectAsState()
         val mutableQueueWindows = remember { mutableStateListOf<Timeline.Window>() }
         val queueLength =
@@ -621,6 +613,17 @@ fun Queue(
                     ) {
                         val currentItem by rememberUpdatedState(window)
                         val isActive = window.uid == currentPlayingUid
+                        // Say where each part of the queue begins.
+                        val playing = mutableQueueWindows.indexOfFirst { it.uid == currentPlayingUid }
+                        fun sectionOf(i: Int) = when {
+                            playing < 0 -> null
+                            i < playing -> R.string.queue_played
+                            i == playing -> R.string.queue_now
+                            i <= playing + jamSongs.size &&
+                                mutableQueueWindows[i].mediaItem.mediaId in jamSongs -> R.string.queue_from_jam
+                            else -> R.string.queue_up_next
+                        }
+                        val heading = sectionOf(index)?.takeIf { index == 0 || sectionOf(index - 1) != it }
                         val dismissBoxState =
                             rememberSwipeToDismissBoxState(
                                 positionalThreshold = { totalDistance -> totalDistance }
@@ -771,6 +774,16 @@ fun Queue(
                             }
                         }
 
+                        Column {
+                        heading?.let {
+                            Text(
+                                text = stringResource(it),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
+                            )
+                        }
+
                         if (locked) {
                             content()
                         } else {
@@ -782,6 +795,7 @@ fun Queue(
                             }
                         }
                     }
+                        }
                 }
 
                 if (automix.isNotEmpty()) {
@@ -1177,4 +1191,58 @@ private fun PlayerQueueButton(
             )
         }
     }
+}
+
+/** What is playing, above the lyrics, with the device picker and play/pause. */
+@Composable
+private fun LyricsHeader(
+    song: MediaMetadata?,
+    isPlaying: Boolean,
+    tint: Color,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+) {
+    var showDevices by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(painterResource(R.drawable.expand_more), contentDescription = stringResource(R.string.close), tint = tint)
+        }
+        AsyncImage(
+            model = song?.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                text = song?.title.orEmpty(),
+                color = tint,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = song?.artists?.joinToString { it.name }.orEmpty(),
+                color = tint.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = { showDevices = true }) {
+            Icon(painterResource(R.drawable.devices), contentDescription = stringResource(R.string.lyrics_devices), tint = tint)
+        }
+        IconButton(onClick = onPlayPause) {
+            Icon(
+                painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                tint = tint,
+            )
+        }
+    }
+    if (showDevices) HardwareIntegrationDialog(onDismiss = { showDevices = false })
 }

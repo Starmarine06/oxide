@@ -5,6 +5,7 @@
 
 package com.auramusic.app.playback
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.core.content.getSystemService
@@ -46,12 +47,15 @@ import java.time.LocalDateTime
 import java.util.concurrent.Executor
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.auramusic.app.lyrics.LyricsHelper
+import com.auramusic.app.offline.OfflineDownloads
 
 @Singleton
 class DownloadUtil
 @Inject
 constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
+    private val lyricsHelper: LyricsHelper,
     val database: MusicDatabase,
     val databaseProvider: DatabaseProvider,
     @DownloadCache val downloadCache: SimpleCache,
@@ -184,6 +188,7 @@ constructor(
                             when (download.state) {
                                 Download.STATE_COMPLETED -> {
                                     database.updateDownloadedInfo(download.request.id, true, LocalDateTime.now())
+                                    OfflineDownloads.keepExtras(context, database, lyricsHelper, download.request.id)
                                 }
                                 Download.STATE_FAILED,
                                 Download.STATE_STOPPED,
@@ -206,6 +211,13 @@ constructor(
             result[cursor.download.request.id] = cursor.download
         }
         downloads.value = result
+
+        // Downloads whose cover or lyrics never made it to the phone.
+        scope.launch {
+            database.offlineSongs().first()
+                .filter { !it.song.isLocal && it.song.thumbnailUrl?.startsWith("http") == true }
+                .forEach { OfflineDownloads.keepExtras(context, database, lyricsHelper, it.id) }
+        }
     }
 
     /**

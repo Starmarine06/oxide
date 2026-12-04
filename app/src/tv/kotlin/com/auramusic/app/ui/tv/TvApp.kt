@@ -306,7 +306,7 @@ enum class TvSection(val label: String) {
           var stayButtonFocused by remember { mutableStateOf(false) }
           androidx.compose.material3.AlertDialog(
               onDismissRequest = { showExitDialog = false },
-              title = { Text("Exit AuraMusic?", fontWeight = FontWeight.Bold) },
+              title = { Text("Exit Oxide?", fontWeight = FontWeight.Bold) },
               text = { Text("Keep music playing and control it from the Google TV quick menu, or stop playback and exit.") },
                confirmButton = {
                    Button(
@@ -848,15 +848,15 @@ enum class TvSection(val label: String) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = "AuraMusic",
+                    painterResource(R.drawable.oxide_launcher_foreground),
+                    contentDescription = "Oxide",
                     tint = Color.Unspecified,
                     modifier = Modifier.size(32.dp)
                 )
             }
 
             Text(
-                text = "AuraMusic Tv",
+                text = "Oxide TV",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -1028,8 +1028,8 @@ fun TvTopBar(
                  contentAlignment = Alignment.Center,
              ) {
                  Icon(
-                     painterResource(R.drawable.ic_launcher_foreground),
-                     contentDescription = "AuraMusic",
+                     painterResource(R.drawable.oxide_launcher_foreground),
+                     contentDescription = "Oxide",
                      tint = Color.Unspecified,
                      modifier = Modifier.size(26.dp)
                  )
@@ -1037,7 +1037,7 @@ fun TvTopBar(
 
              if (!compactTopBar) {
                  Text(
-                     text = "AuraMusic Tv",
+                     text = "Oxide TV",
                      style = MaterialTheme.typography.titleMedium,
                      fontWeight = FontWeight.Bold,
                      color = MaterialTheme.colorScheme.onSurface,
@@ -1406,7 +1406,7 @@ fun TvFocusedDetailPanel(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            painterResource(R.drawable.ic_launcher_foreground),
+                            painterResource(R.drawable.oxide_launcher_foreground),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
                             modifier = Modifier.size(48.dp),
@@ -3944,7 +3944,7 @@ fun TvSettingsScreen(
         item(key = "updater_settings") {
             TvSettingsCategoryItem(
                 title = "Check for Updates",
-                subtitle = "Check for new AuraMusic TV versions",
+                subtitle = "Check for new Oxide TV versions",
                 onClick = onUpdaterClick,
                 icon = Icons.Filled.Refresh,
                 modifier = Modifier

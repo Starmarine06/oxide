@@ -5,6 +5,8 @@
 
 package com.auramusic.app.ui.component
 
+import kotlinx.coroutines.CoroutineStart
+import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -96,7 +98,8 @@ fun BottomSheet(
                     },
                     onDragCancel = {
                         velocityTracker.resetTracking()
-                        state.snapTo(state.collapsedBound)
+                        // Settle where it is rather than jumping shut.
+                        state.performFling(0f, null)
                     },
                     onDragEnd = {
                         val velocity = -velocityTracker.calculateVelocity().y
@@ -121,18 +124,25 @@ fun BottomSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+                        // Solid well before a half-open sheet's stop, or what's
+                        // behind it shows through.
+                        alpha = if (state.stop != null) {
+                            (state.progress * 12).coerceIn(0f, 1f)
+                        } else {
+                            ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+                        }
                     },
                 content = content
             )
         }
 
-        if (!state.isExpanded && (onDismiss == null || !state.isDismissed)) {
+        val barShows by remember(state) { derivedStateOf { state.stop == null || state.progress < 0.09f } }
+        if (barShows && !state.isExpanded && (onDismiss == null || !state.isDismissed)) {
             Box(
                 modifier =
                 Modifier
                     .graphicsLayer {
-                        alpha = 1f - (state.progress * 4).coerceAtMost(1f)
+                        alpha = 1f - (state.progress * if (state.stop == null) 4 else 12).coerceAtMost(1f)
                     }.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -153,6 +163,29 @@ class BottomSheetState(
     private val onAnchorChanged: (Int) -> Unit,
     val collapsedBound: Dp,
 ) : DraggableState by draggableState {
+    /**
+     * Where opening stops first, if anywhere. Another swipe up, or scrolling
+     * the content, goes the rest of the way.
+     */
+    var peekBound: Dp? by mutableStateOf(null)
+
+    /** Set when what is about to open should fill the screen in one go. */
+    var skipPeek: Boolean by mutableStateOf(false)
+
+    val stop: Dp?
+        get() = peekBound.takeUnless { skipPeek }
+
+    /** The height it was last sent to. */
+    private var settled: Dp = collapsedBound
+
+    private fun peek(at: Dp) {
+        settled = at
+        onAnchorChanged(collapsedAnchor)
+        coroutineScope.launch {
+            animatable.animateTo(at, spring(stiffness = Spring.StiffnessMediumLow))
+        }
+    }
+
     val dismissedBound: Dp
         get() = animatable.lowerBound!!
 
@@ -178,6 +211,7 @@ class BottomSheetState(
     }
 
     fun collapse(animationSpec: AnimationSpec<Dp>) {
+        settled = collapsedBound
         onAnchorChanged(collapsedAnchor)
         coroutineScope.launch {
             animatable.animateTo(collapsedBound, animationSpec)
@@ -185,6 +219,7 @@ class BottomSheetState(
     }
 
     fun expand(animationSpec: AnimationSpec<Dp>) {
+        settled = animatable.upperBound!!
         onAnchorChanged(expandedAnchor)
         coroutineScope.launch {
             animatable.animateTo(animatable.upperBound!!, animationSpec)
@@ -199,11 +234,20 @@ class BottomSheetState(
         expand(SpringSpec())
     }
 
+    private fun expandFully() {
+        expand(spring(stiffness = Spring.StiffnessMediumLow))
+    }
+
     fun collapseSoft() {
         collapse(spring(stiffness = Spring.StiffnessMediumLow))
     }
 
     fun expandSoft() {
+        val at = stop
+        if (at != null && value < at - 1.dp) {
+            peek(at)
+            return
+        }
         expand(spring(stiffness = Spring.StiffnessMediumLow))
     }
 
@@ -226,6 +270,23 @@ class BottomSheetState(
     }
 
     fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {
+        val at = stop
+        if (at != null) {
+            // Closed, half open, open. A swipe goes one step from where it
+            // started, flicked or dragged; a long drag goes where it was let go.
+            val from = settled.coerceIn(collapsedBound, expandedBound)
+            val moved = value - from
+            val up = velocity > 250 || (velocity >= -250 && moved > 24.dp)
+            val down = velocity < -250 || (velocity <= 250 && moved < -24.dp)
+            when {
+                up -> if (value < at - 24.dp) peek(at) else expandFully()
+                down -> if (value > at + 24.dp) peek(at) else collapseSoft()
+                from >= expandedBound - 1.dp -> expandFully()
+                from > collapsedBound + 1.dp -> peek(at)
+                else -> collapseSoft()
+            }
+            return
+        }
         if (velocity > 250) {
             expand()
         } else if (velocity < -250) {
@@ -258,11 +319,19 @@ class BottomSheetState(
         }
     }
 
-    val preUpPostDownNestedScrollConnection
-        get() = object : NestedScrollConnection {
+    val preUpPostDownNestedScrollConnection: NestedScrollConnection by lazy {
+        object : NestedScrollConnection {
             var isTopReached = false
 
+            /** This swipe is moving a half-open sheet, so the list stays still. */
+            var lifting = false
+
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && (lifting || (stop != null && !isExpanded))) {
+                    lifting = true
+                    dispatchRawDelta(available.y)
+                    return available
+                }
                 if (isExpanded && available.y < 0) {
                     isTopReached = false
                 }
@@ -293,7 +362,8 @@ class BottomSheetState(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                return if (isTopReached) {
+                return if (isTopReached || lifting) {
+                    lifting = false
                     val velocity = -available.y
                     performFling(velocity, null)
 
@@ -308,6 +378,7 @@ class BottomSheetState(
                 return Velocity.Zero
             }
         }
+    }
 }
 
 const val expandedAnchor = 2
@@ -346,7 +417,9 @@ fun rememberBottomSheetState(
 
         BottomSheetState(
             draggableState = DraggableState { delta ->
-                coroutineScope.launch {
+                // Applied at once: a quick swipe can end before a queued move has
+                // run, and would be judged from where the sheet was.
+                coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                     animatable.snapTo(animatable.value - with(density) { delta.toDp() })
                 }
             },

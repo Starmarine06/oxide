@@ -17,7 +17,7 @@ class TvBootReceiver : BroadcastReceiver() {
                 TvRecommendationWorkScheduler.enqueueBootRefresh(context.applicationContext)
             }
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                Timber.d("AuraMusic updated, refreshing TV recommendations")
+                Timber.d("Oxide updated, refreshing TV recommendations")
                 TvRecommendationWorkScheduler.ensureScheduled(context.applicationContext)
                 TvRecommendationWorkScheduler.enqueueRefresh(context.applicationContext)
             }

@@ -646,7 +646,7 @@ import kotlin.math.roundToInt
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                      Text(
-                         text = "AuraMusic Tv",
+                         text = "Oxide TV",
                          style = MaterialTheme.typography.headlineMedium,
                          fontWeight = FontWeight.Bold,
                          color = MaterialTheme.colorScheme.onSurface,
@@ -674,7 +674,7 @@ import kotlin.math.roundToInt
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Auramusic Project (C) 2026",
+                        text = "Oxide Project (C) 2026",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -740,7 +740,7 @@ import kotlin.math.roundToInt
                     )
 
                     Text(
-                        text = "AuraMusic TV is designed to prevent storage accumulation like Spotify TV. " +
+                        text = "Oxide TV is designed to prevent storage accumulation like Spotify TV. " +
                             "Lyrics are fetched fresh each time and not cached to disk. Image cache is bounded to prevent growth.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -850,7 +850,7 @@ import kotlin.math.roundToInt
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "AuraMusic Tv v${BuildConfig.VERSION_NAME}",
+                        text = "Oxide TV v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -1457,7 +1457,7 @@ fun TvPlaybackSettingsScreen(
 
         item {
             TvContentToggleRow(
-                title = "Aura Canvas",
+                title = "Canvas",
                 subtitle = "Looping music videos behind the player",
                 checked = auraCanvasEnabled,
                 onCheckedChange = onAuraCanvasEnabledChange,
@@ -2123,17 +2123,17 @@ fun TvProjectivyPreviewSettingsScreen(
                         else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "The animated artwork indicator on Projectivy song cards requires AuraMusic's accessibility service. Android requires you to enable it in system settings.",
+                        text = "The animated artwork indicator on Projectivy song cards requires Oxide's accessibility service. Android requires you to enable it in system settings.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "While Projectivy is active, AuraMusic reads the focused card label and bounds to match its published song, then draws that song's artwork and a small equalizer inside the card. It does not select cards or move focus. You can turn the service off at any time.",
+                        text = "While Projectivy is active, Oxide reads the focused card label and bounds to match its published song, then draws that song's artwork and a small equalizer inside the card. It does not select cards or move focus. You can turn the service off at any time.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "If AuraMusic is already playing in the background, focusing a song card pauses it so the preview does not overlap. It stays paused when you leave the card; resume it in AuraMusic if you want to continue.",
+                        text = "If Oxide is already playing in the background, focusing a song card pauses it so the preview does not overlap. It stays paused when you leave the card; resume it in Oxide if you want to continue.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -2143,7 +2143,7 @@ fun TvProjectivyPreviewSettingsScreen(
         item {
             TvSettingsCategoryItem(
                 title = if (serviceEnabled) "Review Accessibility Settings" else "Open Accessibility Settings",
-                subtitle = "Find AuraMusic focused preview indicator and enable it",
+                subtitle = "Find Oxide focused preview indicator and enable it",
                 onClick = {
                     runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 },

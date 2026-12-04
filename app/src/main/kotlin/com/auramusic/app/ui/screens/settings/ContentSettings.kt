@@ -592,7 +592,7 @@ fun ContentSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.artist_page_settings),
@@ -660,7 +660,7 @@ fun ContentSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.app_language),
@@ -693,7 +693,7 @@ fun ContentSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.proxy),
@@ -732,7 +732,7 @@ fun ContentSettings(
             }
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.lyrics),
@@ -919,7 +919,7 @@ fun ContentSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = "Wrapped",
@@ -947,7 +947,7 @@ fun ContentSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.misc),

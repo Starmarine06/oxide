@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic TV</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">Notifications de mise à jour de l\'application</string>
     <string name="update_channel_name">Mises à jour</string>
     <string name="update_available_title">Mise à jour disponible</string>
@@ -284,7 +284,7 @@
     <string name="queue">File d\'attente</string>
     <string name="queue_all_songs">Tous les titres</string>
     <string name="queue_searched_songs">Titres recherchés</string>
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="widget_music_player">Lecteur de Musique</string>
     <string name="widget_song_title">Titre du morceau</string>
     <string name="widget_artist_name">Nom de l\'artiste</string>
@@ -540,9 +540,9 @@
     <string name="voice_commands">Commandes Vocales</string>
     <string name="enable_voice_commands">Activer les commandes vocales</string>
     <string name="enable_voice_wake_word">Mot d\'activation mains libres</string>
-    <string name="enable_voice_wake_word_desc">Dites « Hey Aura » à tout moment pour activer les commandes vocales sans toucher l\'écran. Cette fonctionnalité est disponible tant que l\'application est ouverte.</string>
+    <string name="enable_voice_wake_word_desc">Dites « Hey Oxide » à tout moment pour activer les commandes vocales sans toucher l\'écran. Cette fonctionnalité est disponible tant que l\'application est ouverte.</string>
     <string name="voice_wake_word">Mot d\'activation personnalisé</string>
-    <string name="voice_wake_word_desc">Définissez votre mot d\'activation personnalisé (par défaut : Aura)</string>
+    <string name="voice_wake_word_desc">Définissez votre mot d\'activation personnalisé (par défaut : Oxide)</string>
     <string name="voice_feedback">Retour Vocal</string>
     <string name="enable_voice_feedback">Activer les réponses vocales</string>
     <string name="enable_voice_feedback_desc">Écoutez les confirmations vocales des commandes vocales</string>
@@ -601,20 +601,20 @@
     <string name="youtube_url_column">Colonne « URL YouTube »</string>
     <string name="column_label">Colonne %d</string>
     <string name="discord_integration">Intégration à Discord</string>
-    <string name="discord_information">AuraMusic utilise la bibliothèque KizzyRPC pour définir le statut de votre compte Discord. Cela implique l\'utilisation de la connexion via la passerelle Discord, ce qui peut être considéré comme une violation des conditions d\'utilisation de Discord. Cependant, aucun cas de suspension de compte pour cette raison n\'a été signalé à ce jour. Utilisez cette fonctionnalité à vos propres risques.\nAuraMusic se contente d\'extraire votre jeton ; toutes les autres données sont stockées localement.</string>
+    <string name="discord_information">Oxide utilise la bibliothèque KizzyRPC pour définir le statut de votre compte Discord. Cela implique l\'utilisation de la connexion via la passerelle Discord, ce qui peut être considéré comme une violation des conditions d\'utilisation de Discord. Cependant, aucun cas de suspension de compte pour cette raison n\'a été signalé à ce jour. Utilisez cette fonctionnalité à vos propres risques.\nOxide se contente d\'extraire votre jeton ; toutes les autres données sont stockées localement.</string>
     <string name="dismiss">Ignorer</string>
     <string name="options">Options</string>
     <string name="preview">Aperçu</string>
     <string name="enable_discord_rpc">Activer la présence enrichie</string>
     <string name="discord_use_details">Utiliser le champ de détails</string>
     <string name="discord_use_details_description">Affichez le titre en cours dans les détails Discord</string>
-    <string name="listening_to_auramusic">Écoutez sur AuraMusic</string>
-    <string name="visit_auramusic">Rendez-vous sur AuraMusic</string>
-    <string name="play_on_app">Écouter sur AuraMusic</string>
-    <string name="wrapped_logo_content_description">Récapitulatif AuraMusic</string>
-    <string name="wrapped_special_thanks">Un grand merci à vous pour votre soutien à AuraMusic !</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
-    <string name="crash_title">AuraMusic a planté</string>
+    <string name="listening_to_auramusic">Écoutez sur Oxide</string>
+    <string name="visit_auramusic">Rendez-vous sur Oxide</string>
+    <string name="play_on_app">Écouter sur Oxide</string>
+    <string name="wrapped_logo_content_description">Récapitulatif Oxide</string>
+    <string name="wrapped_special_thanks">Un grand merci à vous pour votre soutien à Oxide !</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
+    <string name="crash_title">Oxide a planté</string>
     <string name="listen_on_youtube_music">Écoutez sur YouTube Music</string>
     <string name="lastfm_integration">Intégration de Last.fm</string>
     <string name="username">Nom d\'utilisateur</string>
@@ -862,13 +862,13 @@
     <string name="crash_share_title">Partager un rapport d\'incident</string>
     <string name="crash_close">Fermer l\'application</string>
     <string name="crash_share_logs">Partager les journaux</string>
-    <string name="download_desc">Télécharger %s</string>
+    <string name="download_desc">Télécharger</string>
     <string name="download_playlist_desc">Télécharger tous les titres de la playlist</string>
     <string name="download_in_progress_desc">Téléchargement en cours</string>
     <string name="remove_download_playlist_desc">Supprimer les titres téléchargés</string>
-    <string name="edit_desc">Modifier %s</string>
-    <string name="delete_desc">Supprimer %s</string>
-    <string name="share_desc">Partager %s</string>
+    <string name="edit_desc">Modifier</string>
+    <string name="delete_desc">Supprimer</string>
+    <string name="share_desc">Partager</string>
     <string name="add_to_queue_desc">Ajouter à la file d\'attente</string>
     <string name="play_next_desc">Lire le titre suivant</string>
     <string name="add_to_playlist_desc">Ajouter à la playlist</string>
@@ -1085,7 +1085,7 @@
     <string name="or_sign_in_email">ou connectez-vous avec votre adresse e-mail</string>
     <string name="device_account_signin_failed">Impossible de se connecter avec le compte de l\'appareil</string>
     <string name="use_device_account">Utiliser le compte de l\'appareil</string>
-    <string name="watching_auramusic">Regarder AuraMusic</string>
+    <string name="watching_auramusic">Regarder Oxide</string>
     <string name="watch_on_youtube">Regarder sur YouTube</string>
     <string name="saved_videos">Vidéos enregistrées</string>
     <string name="video_player_show_replies">%1$s réponses</string>
@@ -1158,7 +1158,7 @@
     <string name="library_video_subtitle">Historique, abonnements et vidéos que vous avez enregistrées</string>
     <string name="waveform">Forme d\'onde</string>
     <string name="lock_screen_player">Lecteur sur l\'écran de verrouillage</string>
-    <string name="lock_screen_player_desc">Afficher le lecteur d\'AuraMusic sur l\'écran de verrouillage pendant la lecture d\'un morceau. Appuyez dessus pour l\'agrandir.</string>
+    <string name="lock_screen_player_desc">Afficher le lecteur d\'Oxide sur l\'écran de verrouillage pendant la lecture d\'un morceau. Appuyez dessus pour l\'agrandir.</string>
     <string name="lock_screen_player_lyrics">Afficher les paroles sur l\'écran de verrouillage</string>
     <string name="lock_screen_player_lyrics_desc">Paroles synchronisées dans le lecteur intégré à l\'écran de verrouillage étendu</string>
     <string name="lock_screen_player_permission">Autoriser l\'affichage par-dessus d\'autres applications</string>
@@ -1167,7 +1167,7 @@
     <string name="lock_screen_player_aod_desc">Affichez une horloge en mode sombre et le titre du morceau en cours de lecture à l\'écran pendant que la musique est diffusée. Cela consomme davantage de batterie.</string>
     <string name="lock_screen_player_collapse">Réduire</string>
     <string name="lock_screen_player_this_phone">Ce téléphone</string>
-    <string name="lock_screen_player_open_app">Déverrouiller et ouvrir AuraMusic</string>
+    <string name="lock_screen_player_open_app">Déverrouiller et ouvrir Oxide</string>
     <string name="hide_playlist">Masquer la playlist</string>
     <string name="hide">Masquer</string>
     <string name="unhide">Afficher</string>

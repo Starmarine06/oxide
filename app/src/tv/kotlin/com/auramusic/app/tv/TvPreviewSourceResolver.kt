@@ -32,7 +32,7 @@ internal object TvPreviewSourceResolver {
         return resolveDirectThenFallback(
             direct = { AuraVideo.getAudioPreviewSource(mediaId) },
             fallback = {
-                Timber.d("Direct TV preview source unavailable; trying AuraMusic playback resolver")
+                Timber.d("Direct TV preview source unavailable; trying Oxide playback resolver")
                 val connectivityManager = requireNotNull(
                     appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager,
                 ) { "Connectivity service unavailable for TV preview resolution" }
@@ -48,7 +48,7 @@ internal object TvPreviewSourceResolver {
                 ).getOrThrow()
                 val mimeType = playback.format.mimeType.substringBefore(';').trim()
                 require(mimeType.startsWith("audio/", ignoreCase = true)) {
-                    "AuraMusic playback resolver returned non-audio TV preview for $mediaId"
+                    "Oxide playback resolver returned non-audio TV preview for $mediaId"
                 }
                 AuraVideo.AudioPreviewSource(
                     url = playback.streamUrl,

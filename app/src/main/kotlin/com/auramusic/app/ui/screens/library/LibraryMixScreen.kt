@@ -1090,7 +1090,7 @@ private fun VideoChannelAvatar(
 /** Wrapped saves its monthly playlist as "AuraMusic <Month> <Year>". The month is
  *  localised, so only the branding and the year are matched rather than English names. */
 private val wrappedPlaylistName = Regex(
-    "^AuraMusic .+ \\d{4}$",
+    "^(Oxide|AuraMusic) .+ \\d{4}$",
     RegexOption.IGNORE_CASE,
 )
 

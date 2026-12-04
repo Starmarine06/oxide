@@ -5,6 +5,8 @@
 
 package com.auramusic.app.ui.menu
 
+import com.auramusic.app.offline.OfflineDownloads
+import android.widget.Toast
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -526,7 +528,7 @@ fun YouTubePlaylistMenu(
         item {
             Material3MenuGroup(
                 items = buildList {
-                    if (songs.isNotEmpty()) {
+                    run {
                         add(
                             when (downloadState) {
                                 Download.STATE_COMPLETED -> {
@@ -572,19 +574,21 @@ fun YouTubePlaylistMenu(
                                             )
                                         },
                                         onClick = {
-                                            songs.forEach { song ->
-                                                val downloadRequest =
-                                                    DownloadRequest.Builder(song.id, song.id.toUri())
-                                                        .setCustomCacheKey(song.id)
-                                                        .setData(song.title.toByteArray())
-                                                        .build()
-                                                DownloadService.sendAddDownload(
-                                                    context,
-                                                    ExoDownloadService::class.java,
-                                                    downloadRequest,
-                                                    false
+                                            // The menu may be gone before this finishes.
+                                            CoroutineScope(Dispatchers.IO).launch {
+                                                val all = YouTube.playlist(playlist.id).completed()
+                                                    .getOrNull()?.songs ?: songs
+                                                OfflineDownloads.playlist(
+                                                    context.applicationContext,
+                                                    database,
+                                                    playlist.id,
+                                                    playlist.title,
+                                                    playlist.thumbnail,
+                                                    all.map { it.toMediaMetadata() },
                                                 )
                                             }
+                                            Toast.makeText(context, R.string.offline_saving_playlist, Toast.LENGTH_SHORT).show()
+                                            onDismiss()
                                         }
                                     )
                                 }

@@ -87,3 +87,6 @@
 # "v7.r1.invoke". Keeping the source file and line numbers is what turns the next
 # crash into something that can be traced back to this code.
 -keepattributes SourceFile,LineNumberTable
+
+# Oxide Jam: the Rust library looks these up by name.
+-keep class com.auramusic.app.oxidejam.OxideJam { *; }

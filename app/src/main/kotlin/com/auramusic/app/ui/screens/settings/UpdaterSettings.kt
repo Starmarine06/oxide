@@ -5,6 +5,7 @@
 
 package com.auramusic.app.ui.screens.settings
 
+import com.auramusic.app.update.AppUpdate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -176,65 +177,6 @@ fun UpdaterScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // APK Variant Selection
-        Material3SettingsGroup(
-            title = "APK Variant",
-            items = listOf(
-                Material3SettingsItem(
-                    title = { Text("AuraMusic") },
-                    description = { Text("Standard build without Google Cast") },
-                    trailingContent = {
-                        androidx.compose.material3.RadioButton(
-                            selected = updateVariant == "foss",
-                            onClick = { onUpdateVariantChange("foss") }
-                        )
-                    },
-                    onClick = { onUpdateVariantChange("foss") }
-                ),
-                Material3SettingsItem(
-                    title = { Text("AuraMusic with Google Cast") },
-                    description = { Text("Includes Google Cast support") },
-                    trailingContent = {
-                        androidx.compose.material3.RadioButton(
-                            selected = updateVariant == "gms",
-                            onClick = { onUpdateVariantChange("gms") }
-                        )
-                    },
-                    onClick = { onUpdateVariantChange("gms") }
-                )
-            )
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        Material3SettingsGroup(
-            title = "APK Architecture",
-            items = listOf(
-                "automatic" to "Automatic / current device (${BuildConfig.ARCHITECTURE})",
-                "universal" to "Universal",
-                "arm64" to "ARM64 (manual; may be incompatible)",
-                "armeabi" to "ARMv7 (armeabi) (manual; may be incompatible)",
-                "x86" to "x86 (manual; may be incompatible)",
-                "x86_64" to "x86_64 (manual; may be incompatible)",
-            ).map { (value, label) ->
-                Material3SettingsItem(
-                    title = { Text(label) },
-                    description = if (value == "automatic" || value == "universal") null else {
-                        { Text("Falls back to Universal when this APK is unavailable") }
-                    },
-                    trailingContent = {
-                        androidx.compose.material3.RadioButton(
-                            selected = updateArchitecture == value,
-                            onClick = { onUpdateArchitectureChange(value) },
-                        )
-                    },
-                    onClick = { onUpdateArchitectureChange(value) },
-                )
-            },
-        )
-
-        Spacer(Modifier.height(16.dp))
-
         // Manual Check
         Material3SettingsGroup(
             title = "Check for Updates",
@@ -281,6 +223,14 @@ fun UpdaterScreen(
 
         if (updateAvailable && latestVersion != null) {
             Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { Updater.getCachedLatestRelease()?.let(AppUpdate::offer) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Text(stringResource(R.string.update_now))
+            }
             Button(
                 onClick = { showChangelog = !showChangelog },
                 modifier = Modifier

@@ -123,7 +123,7 @@ class TvPreviewFocusAccessibilityService : AccessibilityService() {
                     }
                     val program = publishedPrograms()[title]
                     if (program == null || !isWithinChannelRow(focused, program.channelNames)) {
-                        hideIndicator("focused card left the AuraMusic row during transition")
+                        hideIndicator("focused card left the Oxide row during transition")
                         return
                     }
                     focused.getBoundsInScreen(bounds)
@@ -277,11 +277,11 @@ class TvPreviewFocusAccessibilityService : AccessibilityService() {
         val title = node.contentDescription?.toString()?.trim().orEmpty()
         val program = publishedPrograms()[title]
         if (title.isEmpty() || program == null) {
-            hideIndicator("focus is not a published AuraMusic program")
+            hideIndicator("focus is not a published Oxide program")
             return
         }
         if (!isWithinChannelRow(node, program.channelNames)) {
-            hideIndicator("focused program is outside its AuraMusic channel row")
+            hideIndicator("focused program is outside its Oxide channel row")
             return
         }
         scheduleAudioPrefetch(title, program.previewUri)
@@ -323,7 +323,7 @@ class TvPreviewFocusAccessibilityService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (now - titlesLoadedAtMs >= TITLES_CACHE_MS) {
             lastPrograms = runCatching { TvPreviewFocusTargets.publishedPrograms(this) }
-                .onFailure { Timber.w(it, "Could not read AuraMusic TV programs for focus matching") }
+                .onFailure { Timber.w(it, "Could not read Oxide TV programs for focus matching") }
                 .getOrDefault(emptyMap())
             titlesLoadedAtMs = now
         }
@@ -392,7 +392,7 @@ class TvPreviewFocusAccessibilityService : AccessibilityService() {
         Timber.d("TV preview artwork prefetch started title=%s", title)
         artworkExecutor.execute {
             val bitmap = runCatching { loadArtwork(uri) }
-                .onFailure { Timber.w(it, "Could not preload AuraMusic artwork uri=%s", uri.scheme) }
+                .onFailure { Timber.w(it, "Could not preload Oxide artwork uri=%s", uri.scheme) }
                 .getOrNull()
             if (bitmap != null) artworkCache.put(key, bitmap)
             artworkLoads.remove(key)
@@ -726,16 +726,16 @@ class TvPreviewFocusAccessibilityService : AccessibilityService() {
         if (bound) {
             musicServiceBinding = true
         } else {
-            Timber.d("MusicService is not running; no AuraMusic background playback to pause")
+            Timber.d("MusicService is not running; no Oxide background playback to pause")
         }
     }
 
     private fun setAuraMusicPreviewFocus(title: String) {
         if (runCatching { musicService?.setProjectivyPreviewFocus(true, title) == true }
-                .onFailure { Timber.w(it, "Could not pause AuraMusic background playback for Projectivy preview") }
+                .onFailure { Timber.w(it, "Could not pause Oxide background playback for Projectivy preview") }
                 .getOrDefault(false)
         ) {
-            Timber.i("Paused background AuraMusic playback before Projectivy preview title=%s", title)
+            Timber.i("Paused background Oxide playback before Projectivy preview title=%s", title)
         }
     }
 

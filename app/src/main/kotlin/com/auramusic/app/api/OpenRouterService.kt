@@ -144,8 +144,8 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                         }
                     }
                     .addHeader("Content-Type", "application/json")
-                    .addHeader("HTTP-Referer", "https://github.com/TeamAuraMusic/AuraMusic")
-                    .addHeader("X-Title", "Auramusic")
+                    .addHeader("HTTP-Referer", "https://github.com/Starmarine06/oxide")
+                    .addHeader("X-Title", "Oxide")
                     .post(jsonBody.toString().toRequestBody(JSON))
                     .build()
 

@@ -492,7 +492,7 @@ fun RichPresence(
                 onClick = {
                     val intent = Intent(
                         Intent.ACTION_VIEW,
-                        "https://github.com/TeamAuraMusic/AuraMusic".toUri()
+                        "https://github.com/Starmarine06/oxide".toUri()
                     )
                     context.startActivity(intent)
                 },

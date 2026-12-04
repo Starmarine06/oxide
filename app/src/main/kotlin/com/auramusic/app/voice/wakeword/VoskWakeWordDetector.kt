@@ -230,7 +230,7 @@ class VoskWakeWordDetector @Inject constructor(
         
         val request = Request.Builder()
             .url(MODEL_URL)
-            .header("User-Agent", "AuraMusic/1.0")
+            .header("User-Agent", "Oxide/1.0")
             .build()
         
         val startTime = System.currentTimeMillis()

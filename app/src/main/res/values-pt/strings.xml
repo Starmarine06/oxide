@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App name -->
-    <string name="app_name">Aura Música</string>
+    <string name="app_name">Oxide Música</string>
     <string name="update_channel_desc">Notificações de atualização da app</string>
     <string name="update_channel_name">Atualizações</string>
     <string name="update_available_title">Atualização disponível</string>
@@ -272,7 +272,7 @@
     <string name="queue_all_songs">Todas as músicas</string>
     <string name="queue_searched_songs">Músicas pesquisadas</string>
     <!-- Notification name -->
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="widget_music_player">Player de Música</string>
     <string name="widget_song_title">Título da música</string>
     <string name="widget_artist_name">Nome do artista</string>
@@ -559,16 +559,16 @@
     <string name="column_label">Coluna %d</string>
     <!-- Discord -->
     <string name="discord_integration">Integração Discord</string>
-    <string name="discord_information">AuraMusic usa a biblioteca KizzyRPC para definir o estado da sua conta Discord. Isto envolve usar a conexão Discord Gateway, que pode ser considerada uma violação dos TOS do Discord. No entanto, não há casos conhecidos de contas de utilizadores serem suspensas por este motivo. Use pela sua própria conta.\nAuraMusic apenas extrairá o seu token e todo o resto é armazenado localmente.</string>
+    <string name="discord_information">Oxide usa a biblioteca KizzyRPC para definir o estado da sua conta Discord. Isto envolve usar a conexão Discord Gateway, que pode ser considerada uma violação dos TOS do Discord. No entanto, não há casos conhecidos de contas de utilizadores serem suspensas por este motivo. Use pela sua própria conta.\nOxide apenas extrairá o seu token e todo o resto é armazenado localmente.</string>
     <string name="dismiss">Dispensar</string>
     <string name="options">Opções</string>
     <string name="preview">Visualizar</string>
     <string name="enable_discord_rpc">Ativar Rich Presence</string>
     <string name="discord_use_details">Usar campo de pormenores</string>
     <string name="discord_use_details_description">Mostrar música atual nos pormenores do Discord</string>
-    <string name="listening_to_auramusic">A ouvir AuraMusic</string>
+    <string name="listening_to_auramusic">A ouvir Oxide</string>
     <string name="listen_on_youtube_music">Ouvir no YouTube Music</string>
-    <string name="visit_auramusic">Visitar AuraMusic</string>
+    <string name="visit_auramusic">Visitar Oxide</string>
     <!-- Last.fm -->
     <string name="lastfm_integration">Integração Last.fm</string>
     <string name="username">Nome de utilizador</string>
@@ -660,7 +660,7 @@
     <string name="tap_to_recognize">Toque para reconhecer</string>
     <string name="listening">A ouvir…</string>
     <string name="processing">A processar…</string>
-    <string name="play_on_app">Reproduzir no AuraMusic</string>
+    <string name="play_on_app">Reproduzir no Oxide</string>
     <string name="re_listen">Ouvir novamente</string>
     <string name="no_match_found">Nenhuma correspondência encontrada</string>
     <string name="try_again">Tentar novamente</string>
@@ -690,9 +690,9 @@
     <string name="wrapped_intro_title">O seu mês na música</string>
     <string name="wrapped_intro_subtitle">Descubra as suas principais músicas, artistas e mais</string>
     <string name="wrapped_intro_button">Ver o meu %s</string>
-    <string name="wrapped_logo_content_description">Resumo AuraMusic</string>
+    <string name="wrapped_logo_content_description">Resumo Oxide</string>
     <string name="wrapped_thank_you">Obrigado por ouvir</string>
-    <string name="wrapped_special_thanks">Agradecimento especial a si por apoiar o AuraMusic!</string>
+    <string name="wrapped_special_thanks">Agradecimento especial a si por apoiar o Oxide!</string>
     <string name="wrapped_close">Fechar</string>
     <string name="wrapped_total_songs_title">Total de músicas ouvidas</string>
     <string name="wrapped_total_songs_subtitle">%d músicas</string>
@@ -772,7 +772,7 @@
     <string name="changelog">Registo de alterações</string>
     <string name="changelog_empty">Nenhum release ainda</string>
     <string name="view_on_github">Ver no GitHub</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
     <string name="list_bullet">•</string>
     <!-- Theme colors -->
     <string name="palette_dynamic">Dinâmico</string>
@@ -805,7 +805,7 @@
     <!-- Release notes -->
     <string name="release_notes">Notas de release</string>
     <!-- Crash reporter -->
-    <string name="crash_title">AuraMusic travou</string>
+    <string name="crash_title">Oxide travou</string>
     <string name="crash_description">Ocorreu um erro inesperado</string>
     <string name="crash_no_log">Nenhum log disponível</string>
     <string name="crash_report_subject">Relatório de crash</string>
@@ -813,7 +813,7 @@
     <string name="crash_close">Fechar app</string>
     <string name="crash_share_logs">Partilhar logs</string>
     <!-- Download descriptions -->
-    <string name="download_desc">Descarregar %s</string>
+    <string name="download_desc">Descarregar</string>
     <string name="download_playlist_desc">Descarregar todas as músicas da lista de reprodução</string>
     <string name="download_in_progress_desc">Descarga em progresso</string>
     <string name="remove_download_playlist_desc">Remover músicas descarregadas</string>
@@ -863,9 +863,9 @@
     <string name="enable_voice_commands">Ativar comandos de voz</string>
     <string name="enable_voice_commands_desc">Ative o controlo de voz interativo com sobreposição animada. Diga comandos como \"Reproduzir\", \"Próximo\" ou \"Pesquisar músicas\".</string>
     <string name="enable_voice_wake_word">Palavra de ativação sem as mãos</string>
-    <string name="enable_voice_wake_word_desc">Escute continuamente “Hey Aura” para ativar os comandos de voz sem tocar no ecrã. Funciona enquanto a app estiver aberta.</string>
+    <string name="enable_voice_wake_word_desc">Escute continuamente “Hey Oxide” para ativar os comandos de voz sem tocar no ecrã. Funciona enquanto a app estiver aberta.</string>
     <string name="voice_wake_word">Palavra de ativação personalizada</string>
-    <string name="voice_wake_word_desc">Defina a sua palavra de ativação personalizada (padrão: Aura)</string>
+    <string name="voice_wake_word_desc">Defina a sua palavra de ativação personalizada (padrão: Oxide)</string>
     <string name="voice_feedback">Feedback de voz</string>
     <string name="enable_voice_feedback">Ativar respostas de voz</string>
     <string name="enable_voice_feedback_desc">Ouça confirmações faladas para comandos de voz</string>
@@ -897,9 +897,9 @@
     <string name="hum_no_match">Não foi possível identificar a melodia. Tente cantar de forma mais clara.</string>
     <string name="switch_to_hum">Cantar uma música</string>
     <string name="switch_to_listen">Ouvir música</string>
-    <string name="edit_desc">Editar %s</string>
-    <string name="delete_desc">Apagar %s</string>
-    <string name="share_desc">Partilhar %s</string>
+    <string name="edit_desc">Editar</string>
+    <string name="delete_desc">Apagar</string>
+    <string name="share_desc">Partilhar</string>
     <string name="add_to_queue_desc">Adicionar à fila</string>
     <string name="play_next_desc">Tocar em seguida</string>
     <string name="add_to_playlist_desc">Adicionar à lista de reprodução</string>

@@ -7,6 +7,11 @@
 
 package com.auramusic.app.playback
 
+import com.auramusic.app.playback.queues.ListQueue
+import androidx.media3.exoplayer.offline.Download
+import com.auramusic.app.offline.Connection
+import com.auramusic.app.offline.OfflineLibrary
+import com.auramusic.app.oxidejam.JamController
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -78,6 +83,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
@@ -314,6 +320,22 @@ class MusicService :
     private var audioFocusRequest: AudioFocusRequest? = null
     private var lastAudioFocusState = AudioManager.AUDIOFOCUS_NONE
     private var wasPlayingBeforeAudioFocusLoss = false
+
+    /**
+     * True during the pause we make because a call or another app took the
+     * sound. Player listeners see that pause like any other, so they ask this.
+     */
+    var pausedByAnotherSound = false
+        private set
+
+    private fun pauseForAnotherSound() {
+        pausedByAnotherSound = true
+        try {
+            player.pause()
+        } finally {
+            pausedByAnotherSound = false
+        }
+    }
     private var hasAudioFocus = false
     private var reentrantFocusGain = false
     private var wasPlayingBeforeVolumeMute = false
@@ -840,6 +862,7 @@ class MusicService :
 
         player = createExoPlayer()
         player.addListener(this@MusicService)
+        JamController.attach(this)
 
         // Add video error listener for automatic fallback
         player.addListener(object : Player.Listener {
@@ -946,6 +969,13 @@ class MusicService :
         registerReceiver(screenStateReceiver, screenStateFilter)
         
         audioQuality = dataStore.get(AudioQualityKey).toEnum(com.auramusic.app.constants.AudioQuality.AUTO)
+        // Takes effect from the next song, without restarting the app.
+        scope.launch {
+            dataStore.data
+                .map { it[AudioQualityKey] }
+                .distinctUntilChanged()
+                .collect { audioQuality = it.toEnum(com.auramusic.app.constants.AudioQuality.AUTO) }
+        }
         playerVolume = MutableStateFlow(dataStore.get(PlayerVolumeKey, 1f).coerceIn(0f, 1f))
 
         // Initialize the video format preference from settings. Both are read here as
@@ -980,6 +1010,12 @@ class MusicService :
                         player.seekTo(player.currentPosition)
                     }
                 }
+            }
+        }
+
+        scope.launch {
+            Connection.offline(this@MusicService).collect { gone ->
+                if (gone) carryOnOffline()
             }
         }
 
@@ -1551,7 +1587,7 @@ class MusicService :
                 hasAudioFocus = false
                 wasPlayingBeforeAudioFocusLoss = player.isPlaying
                 if (player.isPlaying) {
-                    player.pause()
+                    pauseForAnotherSound()
                 }
                 abandonAudioFocus()
                 lastAudioFocusState = focusChange
@@ -1561,7 +1597,7 @@ class MusicService :
                 hasAudioFocus = false
                 wasPlayingBeforeAudioFocusLoss = player.isPlaying
                 if (player.isPlaying) {
-                    player.pause()
+                    pauseForAnotherSound()
                 }
                 lastAudioFocusState = focusChange
             }
@@ -1613,7 +1649,45 @@ class MusicService :
         return hasAudioFocus
     }
 
+    private fun onPhone(id: String) =
+        OfflineLibrary.isImported(id) || downloadUtil.downloads.value[id]?.state == Download.STATE_COMPLETED
+
+    /**
+     * With the internet gone, a song that can't carry on gives way to one that
+     * is on the phone: the next in the queue, or else everything saved.
+     */
+    private fun carryOnOffline() {
+        val id = player.currentMediaItem?.mediaId ?: return
+        if (!player.playWhenReady || player.playbackState == Player.STATE_READY || onPhone(id)) return
+        // A Jam needs the internet anyway, and its queue is not ours to change.
+        if (JamController.state.value.active) return
+
+        retryJob?.cancel()
+        waitingForNetworkConnection.value = false
+        retryCount = 0
+
+        val count = player.mediaItemCount
+        val after = (1 until count)
+            .map { (player.currentMediaItemIndex + it) % count }
+            .firstOrNull { onPhone(player.getMediaItemAt(it).mediaId) }
+        if (after != null) {
+            player.seekTo(after, 0)
+            player.prepare()
+            player.play()
+            return
+        }
+        scope.launch {
+            val saved = database.offlineSongs().first()
+            if (saved.isEmpty()) return@launch
+            playQueue(ListQueue(title = getString(R.string.offline_title), items = saved.shuffled().map { it.toMediaItem() }))
+        }
+    }
+
     private fun waitOnNetworkError() {
+        if (Connection.offline(this).value) {
+            carryOnOffline()
+            return
+        }
         if (waitingForNetworkConnection.value) return
         
         // Check if we've exceeded max retry attempts
@@ -1660,6 +1734,12 @@ class MusicService :
     }
 
     private fun skipOnError() {
+        // A Jam guest stays with the host's song: skipping here would count as
+        // asking the host to skip. Pause quietly, as for another app's sound.
+        if (JamController.isGuest) {
+            pauseForAnotherSound()
+            return
+        }
         /**
          * Auto skip to the next media item on error.
          *
@@ -1754,7 +1834,7 @@ class MusicService :
                         ),
                     )
                     .setIconResId(
-                        if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle,
+                        if (player.shuffleModeEnabled) R.drawable.shuffle_bold else R.drawable.shuffle,
                     )
                     .setSessionCommand(CommandToggleShuffle)
                     .build(),
@@ -1837,7 +1917,7 @@ class MusicService :
                 false
             }
         } catch (error: Exception) {
-            Timber.tag(TAG).w(error, "Could not pause AuraMusic for a Projectivy preview")
+            Timber.tag(TAG).w(error, "Could not pause Oxide for a Projectivy preview")
             false
         }
     }
@@ -2748,6 +2828,13 @@ class MusicService :
     override fun onPlaybackStateChanged(
         @Player.State playbackState: Int,
     ) {
+        if (playbackState == Player.STATE_BUFFERING && Connection.offline(this).value) {
+            scope.launch {
+                delay(1500)
+                carryOnOffline()
+            }
+        }
+
         // If we're in video mode and playback fails, show an error but don't auto-switch
         // Let the user manually toggle back to audio
         if (isVideoMode && playbackState == Player.STATE_IDLE) {
@@ -2805,7 +2892,7 @@ class MusicService :
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (playWhenReady && projectivyPreviewFocused) {
             Timber.tag(TAG).i(
-                "Keeping AuraMusic paused while Projectivy song card is focused title=%s",
+                "Keeping Oxide paused while Projectivy song card is focused title=%s",
                 projectivyPreviewTitle,
             )
             pauseForProjectivyPreview()
@@ -2845,7 +2932,7 @@ class MusicService :
                 isPausedByVolumeMute = false
             }
 
-            if (!playWhenReady && !isPausedByVolumeMute) {
+            if (!playWhenReady && !isPausedByVolumeMute && !pausedByAnotherSound) {
                 // A later focus gain must not undo an explicit user pause.
                 wasPlayingBeforeAudioFocusLoss = false
                 wasPlayingBeforeVolumeMute = false
@@ -3711,6 +3798,10 @@ class MusicService :
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val mediaId = (dataSpec.key ?: error("No media id")).removeSuffix("_video")
 
+            if (OfflineLibrary.isImported(mediaId)) {
+                return@Factory dataSpec.withUri(OfflineLibrary.file(this, mediaId).toUri())
+            }
+
             // If the URI is already a resolved HTTP URL (video mode), pass through
             val uri = dataSpec.uri.toString()
             if (uri.startsWith("https://") && (uri.contains("googlevideo.com") || uri.contains("youtube.com/videoplayback"))) {
@@ -3838,7 +3929,10 @@ class MusicService :
         DefaultMediaSourceFactory(
             createDataSourceFactory(),
             ExtractorsFactory {
-                arrayOf(MatroskaExtractor(), FragmentedMp4Extractor(), Mp4Extractor())
+                // YouTube's containers first; the rest are for imported files
+                // (MP3, WAV, FLAC and so on).
+                arrayOf(MatroskaExtractor(), FragmentedMp4Extractor(), Mp4Extractor()) +
+                    DefaultExtractorsFactory().createExtractors()
             },
         )
 
@@ -4073,6 +4167,7 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+        JamController.detach(this)
 
         try {
             unregisterReceiver(screenStateReceiver)

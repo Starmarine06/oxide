@@ -6,14 +6,14 @@ object DiscordDefaults {
     const val BUTTON1_LABEL = "Listen on YouTube Music"
     const val BUTTON1_URL_TEMPLATE = "https://music.youtube.com/watch?v={song.id}"
 
-    const val BUTTON2_LABEL = "Visit AuraMusic"
-    const val BUTTON2_URL = "https://github.com/TeamAuraMusic/AuraMusic"
+    const val BUTTON2_LABEL = "Visit Oxide"
+    const val BUTTON2_URL = "https://github.com/Starmarine06/oxide"
 
     const val STATE_TEMPLATE = "{artist.name}"
     const val DETAILS_TEMPLATE = "{song.name}"
 
     const val ACTIVITY_TYPE = "2"
-    const val ACTIVITY_NAME = "AuraMusic"
+    const val ACTIVITY_NAME = "Oxide"
 
     const val USER_STATUS = "online"
     const val STATUS_IDLE = "idle"

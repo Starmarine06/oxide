@@ -26,7 +26,7 @@ android {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.auramusic.app"
+        applicationId = "io.github.starmarine06.oxide"
         minSdk = 23
         targetSdk = 36
         versionCode = sharedVersionCode
@@ -413,6 +413,8 @@ dependencies {
     coreLibraryDesugaring(libs.desugaring)
 
     implementation(libs.timber)
+    // QR codes for Jam invites
+    implementation("com.google.zxing:core:3.5.3")
 
     // Android TV support
     implementation("androidx.leanback:leanback:1.2.0-alpha04")

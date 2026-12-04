@@ -5,6 +5,22 @@
 
 package com.auramusic.app.ui.screens
 
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import com.auramusic.app.LocalPlayerAwareWindowInsets
+import com.auramusic.app.viewmodels.HomeViewModel
+import com.auramusic.app.offline.OfflineContent
+import com.auramusic.app.offline.Connection
+import com.auramusic.app.offline.OfflineScreen
+import com.auramusic.app.oxidejam.JamScreen
 import android.app.Activity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -76,7 +92,26 @@ fun NavGraphBuilder.navigationBuilder(
     snackbarHostState: SnackbarHostState
 ) {
     composable(Screens.Home.route) {
-        HomeScreen(navController = navController, snackbarHostState = snackbarHostState)
+        val context = LocalContext.current
+        val offline by remember { Connection.offline(context) }.collectAsState()
+        val home: HomeViewModel = hiltViewModel()
+        var wasOffline by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(offline) {
+            // Back online: fetch what couldn't be fetched.
+            if (!offline && wasOffline) home.refresh()
+            wasOffline = offline
+        }
+        AnimatedContent(
+            targetState = offline,
+            transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
+            label = "onlineOffline",
+        ) { gone ->
+            if (gone) {
+                OfflineContent(navController, LocalPlayerAwareWindowInsets.current.asPaddingValues())
+            } else {
+                HomeScreen(navController = navController, snackbarHostState = snackbarHostState, viewModel = home)
+            }
+        }
     }
 
     composable("search_input") {
@@ -112,6 +147,14 @@ fun NavGraphBuilder.navigationBuilder(
         ),
     ) {
         VideoSearchScreen(navController)
+    }
+
+    composable("offline") {
+        OfflineScreen(navController)
+    }
+
+    composable("oxide_jam") {
+        JamScreen(navController)
     }
 
     composable("listen_together") {

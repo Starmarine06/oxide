@@ -346,7 +346,7 @@ internal object TvRecommendationPublisher {
         }
 
         val channel = PreviewChannel.Builder()
-            .setDisplayName("AuraMusic")
+            .setDisplayName("Oxide")
             .setDescription("Continue listening recommendations")
             .setAppLinkIntent(Intent(context, com.auramusic.app.TvMainActivity::class.java))
             .build()
@@ -400,11 +400,11 @@ internal object TvRecommendationPublisher {
             ).build()
         }
         context.contentResolver.applyBatch(TvContractCompat.AUTHORITY, ArrayList(operations))
-        Timber.i("Removed %d stale AuraMusic TV programs after a confirmed empty selection", plan.deletes.size)
+        Timber.i("Removed %d stale Oxide TV programs after a confirmed empty selection", plan.deletes.size)
     }
 
     private fun ensureChannelLogo(context: Context, channelId: Long) {
-        val logoUri = Uri.parse("android.resource://${context.packageName}/${R.mipmap.ic_launcher_foreground}")
+        val logoUri = Uri.parse("android.resource://${context.packageName}/${R.mipmap.ic_launcher}")
         if (ChannelLogoUtils.loadChannelLogo(context, channelId) == null) {
             ChannelLogoUtils.storeChannelLogo(context, channelId, logoUri)
         }

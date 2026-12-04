@@ -59,15 +59,6 @@ fun NavigationTitle(
             }
             .padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)
     ) {
-        // The accent bar the collection screens use for their section headers, so the
-        // home shelves read as the same family rather than a stack of coloured titles.
-        Box(
-            Modifier
-                .size(width = 4.dp, height = 20.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-        )
-
         thumbnail?.invoke()
 
         Column(
@@ -86,7 +77,7 @@ fun NavigationTitle(
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 overflow = TextOverflow.Ellipsis,

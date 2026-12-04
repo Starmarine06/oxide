@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic Tv</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">Уведомления об обновлениях приложения</string>
     <string name="update_channel_name">Обновления</string>
     <string name="new_releases_channel_desc">Уведомления о новых релизах у подписанных исполнителей</string>
@@ -323,7 +323,7 @@
     <string name="queue">Очередь</string>
     <string name="queue_all_songs">Все песни</string>
     <string name="queue_searched_songs">Найденные песни</string>
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="widget_music_player">Музыкальный плеер</string>
     <string name="widget_song_title">Название песни</string>
     <string name="widget_artist_name">Имя исполнителя</string>
@@ -606,9 +606,9 @@
     <string name="keep_screen_on_when_player_is_expanded">Держать экран включенным при развёрнутом плеере</string>
     <string name="voice_commands">Голосовые команды</string>
     <string name="enable_voice_wake_word">Слово для пробуждения</string>
-    <string name="enable_voice_wake_word_desc">Когда приложение услышит \"Hey Aura\", активирует голосовые команды. Работает, пока открыто приложение.</string>
+    <string name="enable_voice_wake_word_desc">Когда приложение услышит \"Hey Oxide\", активирует голосовые команды. Работает, пока открыто приложение.</string>
     <string name="voice_wake_word">Своя фраза для пробуждения</string>
-    <string name="voice_wake_word_desc">Выберите свою фразу для пробуждения (по умолчанию: Aura)</string>
+    <string name="voice_wake_word_desc">Выберите свою фразу для пробуждения (по умолчанию: Oxide)</string>
     <string name="voice_feedback">Голосовые ответы</string>
     <string name="enable_voice_feedback">Включить голосовые ответы</string>
     <string name="enable_voice_feedback_desc">Приложение будет отвечать на ваши голосовые команды</string>
@@ -671,7 +671,7 @@
     <string name="changelog">Список изменений</string>
     <string name="changelog_empty">Нет новых релизов</string>
     <string name="view_on_github">Открыть в GitHub</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
     <string name="list_bullet">•</string>
     <string name="palette_dynamic">Динамический</string>
     <string name="palette_crimson">Малиновый</string>
@@ -700,20 +700,20 @@
     <string name="cd_palette_item">Выбрать цвет</string>
     <string name="cd_back">Назад</string>
     <string name="release_notes">Примечания к релизу</string>
-    <string name="crash_title">AuraMusic закрылась из-за ошибки</string>
+    <string name="crash_title">Oxide закрылась из-за ошибки</string>
     <string name="crash_description">Произошла непредвиденная ошибка</string>
     <string name="crash_no_log">Нет доступных логов</string>
     <string name="crash_report_subject">Отчёт об ошибке</string>
     <string name="crash_share_title">Поделиться отчётом об ошибке</string>
     <string name="crash_close">Закрыть приложение</string>
     <string name="crash_share_logs">Поделиться логами</string>
-    <string name="download_desc">Загрузка %s</string>
+    <string name="download_desc">Загрузка</string>
     <string name="download_playlist_desc">Скачать все песни из плейлиста</string>
     <string name="download_in_progress_desc">Загрузка в процессе</string>
     <string name="remove_download_playlist_desc">Удалить скачанные песни</string>
-    <string name="edit_desc">Редактировать %s</string>
-    <string name="delete_desc">Удалить %s</string>
-    <string name="share_desc">Поделиться %s</string>
+    <string name="edit_desc">Редактировать</string>
+    <string name="delete_desc">Удалить</string>
+    <string name="share_desc">Поделиться</string>
     <string name="add_to_queue_desc">Добавить в очередь</string>
     <string name="play_next_desc">Играть следующим</string>
     <string name="add_to_playlist_desc">Добавить в плейлист</string>
@@ -791,7 +791,7 @@
     <string name="clear_song_cache">Очистить кеш песен</string>
     <string name="size_used">Использовано %s</string>
     <string name="clear_downloads_dialog">Вы точно хотите удалить все загруженные песни?</string>
-    <string name="discord_information">AuraMusic использует библиотеку KizzyRPC для определения статуса вашей учетной записи Discord. Это предполагает использование соединения Discord Gateway, которое может считаться нарушением TOS Discord. Однако по этой причине ещё никогда не было случаев блокировок учетных записей пользователей. Используйте на свой риск.\nAuramusic будет извлекать только ваш токен, а все остальное хранится локально.</string>
+    <string name="discord_information">Oxide использует библиотеку KizzyRPC для определения статуса вашей учетной записи Discord. Это предполагает использование соединения Discord Gateway, которое может считаться нарушением TOS Discord. Однако по этой причине ещё никогда не было случаев блокировок учетных записей пользователей. Используйте на свой риск.\nOxide будет извлекать только ваш токен, а все остальное хранится локально.</string>
     <string name="clear_song_cache_dialog">Вы точно хотите очистить кеш песен?</string>
     <string name="clear_image_cache_dialog">Вы точно хотите очистить кеш изображений?</string>
     <string name="cache_size_warning_title">Предупреждение о кеше</string>
@@ -835,9 +835,9 @@
     <string name="enable_discord_rpc">Включить трансляцию в игровой статус</string>
     <string name="discord_use_details">Использовать поле \"Подробности\"</string>
     <string name="discord_use_details_description">Показывает текущую песню в поле \"Подробности\" игрового статуса Discord</string>
-    <string name="listening_to_auramusic">Слушаю AuraMusic</string>
+    <string name="listening_to_auramusic">Слушаю Oxide</string>
     <string name="listen_on_youtube_music">Слушать в YouTube Music</string>
-    <string name="visit_auramusic">Посетить AuraMusic</string>
+    <string name="visit_auramusic">Посетить Oxide</string>
     <string name="lastfm_integration">Интеграция Last.fm</string>
     <string name="username">Имя пользователя</string>
     <string name="password">Пароль</string>
@@ -935,7 +935,7 @@
     <string name="tap_to_recognize">Нажмите для распознания</string>
     <string name="listening">Слушаем…</string>
     <string name="processing">Обрабатываем…</string>
-    <string name="play_on_app">Играть в AuraMusic</string>
+    <string name="play_on_app">Играть в Oxide</string>
     <string name="re_listen">Прослушать еще раз</string>
     <string name="no_match_found">Совпадений не найдено</string>
     <string name="try_again">Попробовать ещё разок</string>
@@ -955,7 +955,7 @@
     <string name="system_equalizer">Системный эквалайзер</string>
     <string name="eq_disabled">Эквалайзер отключен</string>
     <string name="wrapped_thank_you">Спасибо за прослушивание</string>
-    <string name="wrapped_special_thanks">Отдельное спасибо тебе, за то что поддерживаешь AuraMusic!</string>
+    <string name="wrapped_special_thanks">Отдельное спасибо тебе, за то что поддерживаешь Oxide!</string>
     <string name="wrapped_total_songs_title">Всего песен прослушано</string>
     <string name="wrapped_total_songs_subtitle">%d песен</string>
     <string name="wrapped_total_artists_title">Всего артистов</string>
@@ -997,7 +997,7 @@
     <string name="wrapped_intro_title">Ваш месяц в музыке</string>
     <string name="wrapped_intro_subtitle">Откройте для себя ваши лучшие песни, артисты и многое другое</string>
     <string name="wrapped_intro_button">Смотрите мой %s</string>
-    <string name="wrapped_logo_content_description">AuraMusic Wraped</string>
+    <string name="wrapped_logo_content_description">Oxide Wraped</string>
     <string name="wrapped_close">Закрыть</string>
     <string name="font_size">Размер шрифта</string>
     <string name="font_boldness">Толщина шрифта</string>
@@ -1121,7 +1121,7 @@
     <string name="or_sign_in_email">или войти при помощи электронной почты</string>
     <string name="device_account_signin_failed">Не удалось войти в аккаунт на устройстве</string>
     <string name="use_device_account">Использовать аккаунт на устройстве</string>
-    <string name="watching_auramusic">Смотрю AuraMusic</string>
+    <string name="watching_auramusic">Смотрю Oxide</string>
     <string name="watch_on_youtube">Смотреть на YouTube</string>
     <string name="video_player_show_replies">%1$s ответов</string>
     <string name="video_player_hide_replies">Спрятать %1$d ответов</string>
@@ -1165,7 +1165,7 @@
     <string name="video_player_watched">Просмотрено</string>
     <string name="waveform">Форма волны</string>
     <string name="lock_screen_player">Плеер на экране блокировки</string>
-    <string name="lock_screen_player_desc">Показывать собственный плеер AuraMusic на экране блокировки, пока играет музыка. Нажмите, чтобы раскрыть.</string>
+    <string name="lock_screen_player_desc">Показывать собственный плеер Oxide на экране блокировки, пока играет музыка. Нажмите, чтобы раскрыть.</string>
     <string name="lock_screen_player_lyrics">Показывать слова песни на экране блокировки</string>
     <string name="lock_screen_player_lyrics_desc">Синхронизированные слова песни в расширенном плеере на экране блокировки</string>
     <string name="lock_screen_player_permission">Дать разрешение на показ поверх других приложений</string>
@@ -1174,7 +1174,7 @@
     <string name="lock_screen_player_aod_desc">Показывает затемненные часы и проигрываемую песню на экране, пока играет музыка. Увеличивает расход батареи.</string>
     <string name="lock_screen_player_collapse">Свернуть</string>
     <string name="lock_screen_player_this_phone">Этот телефон</string>
-    <string name="lock_screen_player_open_app">Разблокировать и открыть AuraMusic</string>
+    <string name="lock_screen_player_open_app">Разблокировать и открыть Oxide</string>
     <string name="hide_playlist">Спрятать плейлист</string>
     <string name="hide">Спрятать</string>
     <string name="unhide">Раскрыть</string>

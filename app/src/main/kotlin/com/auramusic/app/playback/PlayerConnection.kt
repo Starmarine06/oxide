@@ -5,6 +5,7 @@
 
 package com.auramusic.app.playback
 
+import com.auramusic.app.oxidejam.JamController
 import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -323,6 +324,8 @@ import timber.log.Timber
             Timber.tag("PlayerConnection").d("playNext blocked - Listen Together guest")
             return
         }
+        // A Jam guest's songs go in the host's queue.
+        if (JamController.addAsGuest(items)) return
         try {
             service.playNext(items)
         } catch (e: Exception) {
@@ -339,6 +342,7 @@ import timber.log.Timber
             Timber.tag("PlayerConnection").d("addToQueue blocked - Listen Together guest")
             return
         }
+        if (JamController.addAsGuest(items)) return
         try {
             service.addToQueue(items)
         } catch (e: Exception) {

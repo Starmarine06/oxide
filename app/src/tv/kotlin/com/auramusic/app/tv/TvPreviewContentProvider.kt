@@ -107,7 +107,7 @@ class TvPreviewContentProvider : ContentProvider() {
                 }.orEmpty()
                 "$channelName (id=$channelId, programs=${titles.size}): ${titles.joinToString(" | ")}"
             }.joinToString("\n")
-            return Bundle().apply { putString("result", report.ifBlank { "No AuraMusic TV channels published" }) }
+            return Bundle().apply { putString("result", report.ifBlank { "No Oxide TV channels published" }) }
         }
         if (method == "debugUseAudioOnlyPreview") {
             val title = requireNotNull(arg) { "Program title is required" }

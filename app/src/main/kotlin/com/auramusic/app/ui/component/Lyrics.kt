@@ -192,6 +192,7 @@ import com.auramusic.app.ui.theme.Outfit
 import com.auramusic.app.ui.theme.SpaceGrotesk
 import com.auramusic.app.ui.utils.fadingEdge
 import com.auramusic.app.utils.ComposeToImage
+import com.auramusic.app.constants.SimpleLyricsKey
 import com.auramusic.app.ui.component.LyricsBackgroundStyle
 import com.auramusic.app.utils.rememberEnumPreference
 import com.auramusic.app.utils.rememberPreference
@@ -215,8 +216,15 @@ fun Lyrics(
     showLyrics: Boolean,
     disableInteractiveFeatures: Boolean = false
 ) {
+    val simpleLyrics by rememberPreference(SimpleLyricsKey, true)
     val enhancedLyrics by rememberPreference(EnhancedLyricsKey, true)
-    if (enhancedLyrics) {
+    if (simpleLyrics) {
+        SimpleLyrics(
+            sliderPositionProvider = sliderPositionProvider,
+            modifier = modifier,
+            showLyrics = showLyrics,
+        )
+    } else if (enhancedLyrics) {
         EnhancedLyricsView(
             sliderPositionProvider = sliderPositionProvider,
             modifier = modifier,

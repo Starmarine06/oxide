@@ -89,6 +89,20 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
             android:theme="@style/Theme.AuraMusic"
             android:windowSoftInputMode="adjustResize">
+            <!-- oxide://join/<code> opens an Oxide Jam -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="oxide" android:host="join" />
+            </intent-filter>
+            <!-- The invite page, for phones that let the app open it -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="starmarine06.github.io" android:pathPrefix="/oxide/jam" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <action android:name="android.intent.action.VIEW" />
@@ -96,18 +110,6 @@
 
                 <category android:name="android.intent.category.APP_MUSIC" />
                 <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-
-            <!-- Listen Together invite link -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="https" />
-                <data android:host="api.auramusic.site" />
-                <data android:pathPrefix="/listen" />
             </intent-filter>
 
             <!-- Youtube filter -->
@@ -175,16 +177,18 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
             
-            <!-- Deep link for shared songs: auramusic.site/play/{videoId} -->
-            <intent-filter android:autoVerify="true">
+            <!-- Shared songs: the web page, and the link it opens the app with -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
-                
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                
-                <data android:scheme="https" />
-                <data android:host="www.auramusic.site" />
-                <data android:pathPrefix="/play/" />
+                <data android:scheme="https" android:host="starmarine06.github.io" android:pathPrefix="/oxide/play" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="oxide" android:host="play" />
             </intent-filter>
 
             <!-- Custom scheme deep link: auramusic://play/{videoId} -->
@@ -242,6 +246,7 @@
 
         <activity
             android:name=".lockscreen.LockScreenPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"

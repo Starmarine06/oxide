@@ -65,6 +65,10 @@ import com.auramusic.app.LocalPlayerConnection
 import com.auramusic.app.R
 import com.auramusic.app.constants.ChipSortTypeKey
 import com.auramusic.app.constants.CropAlbumArtKey
+import com.auramusic.app.constants.RecordCoverKey
+import com.auramusic.app.constants.SimpleLyricsKey
+import com.auramusic.app.constants.UiScaleKey
+import com.auramusic.app.constants.COMPACT_UI_SCALE
 import com.auramusic.app.constants.DefaultOpenTabKey
 import com.auramusic.app.constants.DynamicThemeKey
 import com.auramusic.app.constants.EnableDynamicIconKey
@@ -201,6 +205,10 @@ fun AppearanceSettings(
         CropAlbumArtKey,
         defaultValue = false
     )
+    val (recordCover, onRecordCoverChange) = rememberPreference(
+        RecordCoverKey,
+        defaultValue = false
+    )
     val (playerBackground, onPlayerBackgroundChange) =
         rememberEnumPreference(
             PlayerBackgroundStyleKey,
@@ -287,6 +295,9 @@ fun AppearanceSettings(
     val (connectedLines, onConnectedLinesChange) = rememberPreference(LyricsConnectedLinesKey, defaultValue = true)
     val (lyricsFont, onLyricsFontChange) = rememberEnumPreference(LyricsFontKey, defaultValue = LyricsFont.SYSTEM_DEFAULT)
     val (enhancedLyrics, onEnhancedLyricsChange) = rememberPreference(EnhancedLyricsKey, defaultValue = false)
+    val (simpleLyrics, onSimpleLyricsChange) = rememberPreference(SimpleLyricsKey, defaultValue = true)
+    val (uiScale, onUiScaleChange) = rememberPreference(UiScaleKey, defaultValue = COMPACT_UI_SCALE)
+    val activity = androidx.activity.compose.LocalActivity.current
 
     val (sliderStyle, onSliderStyleChange) = rememberEnumPreference(
         SliderStyleKey,
@@ -1282,28 +1293,6 @@ fun AppearanceSettings(
             items = buildList {
                 add(
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_dynamic_icon),
-                        title = { Text(stringResource(R.string.enable_dynamic_icon)) },
-                        trailingContent = {
-                            Switch(
-                                checked = enableDynamicIcon,
-                                onCheckedChange = { handleIconChange(it) },
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (enableDynamicIcon) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { handleIconChange(!enableDynamicIcon) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
                         icon = painterResource(R.drawable.speed),
                         title = { Text(stringResource(R.string.enable_high_refresh_rate)) },
                         description = { Text(stringResource(R.string.enable_high_refresh_rate_desc)) },
@@ -1325,32 +1314,6 @@ fun AppearanceSettings(
                         onClick = { onEnableHighRefreshRateChange(!enableHighRefreshRate) }
                     )
                 )
-                // Only show dynamic theme option when using the default/dynamic color
-                // When a custom color is selected, dynamic theme is automatically disabled
-                if (!isUsingCustomColor) {
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.palette),
-                            title = { Text(stringResource(R.string.enable_dynamic_theme)) },
-                            trailingContent = {
-                                Switch(
-                                    checked = dynamicTheme,
-                                    onCheckedChange = onDynamicThemeChange,
-                                    thumbContent = {
-                                        Icon(
-                                            painter = painterResource(
-                                                id = if (dynamicTheme) R.drawable.check else R.drawable.close
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
-                            },
-                            onClick = { onDynamicThemeChange(!dynamicTheme) }
-                        )
-                    )
-                }
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
@@ -1362,146 +1325,12 @@ fun AppearanceSettings(
             }
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         val (pureBlackMiniPlayer, onPureBlackMiniPlayerChange) = rememberPreference(
             PureBlackMiniPlayerKey,
             defaultValue = false
         )
-
-        Material3SettingsGroup(
-            title = stringResource(id = R.string.mini_player),
-            items = buildList {
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.nav_bar),
-                        title = { Text(stringResource(R.string.new_mini_player_design)) },
-                        trailingContent = {
-                            Switch(
-                                checked = useNewMiniPlayerDesign,
-                                onCheckedChange = onUseNewMiniPlayerDesignChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (useNewMiniPlayerDesign) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onUseNewMiniPlayerDesignChange(!useNewMiniPlayerDesign) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.contrast),
-                        title = { Text(stringResource(R.string.pure_black_mini_player)) },
-                        trailingContent = {
-                            Switch(
-                                checked = pureBlackMiniPlayer,
-                                onCheckedChange = onPureBlackMiniPlayerChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (pureBlackMiniPlayer) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onPureBlackMiniPlayerChange(!pureBlackMiniPlayer) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.sliders),
-                        title = { Text(stringResource(R.string.mini_player_height)) },
-                        description = { Text("${miniPlayerHeight.roundToInt()} dp") },
-                        onClick = { showMiniPlayerHeightDialog = true }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.rounded_corner),
-                        title = { Text(stringResource(R.string.mini_player_corner_radius)) },
-                        description = { Text("${miniPlayerCornerRadius.roundToInt()} dp") },
-                        onClick = { showMiniPlayerCornerRadiusDialog = true }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.favorite),
-                        title = { Text(stringResource(R.string.mini_player_show_favorite)) },
-                        trailingContent = {
-                            Switch(
-                                checked = miniPlayerShowFavorite,
-                                onCheckedChange = onMiniPlayerShowFavoriteChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (miniPlayerShowFavorite) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onMiniPlayerShowFavoriteChange(!miniPlayerShowFavorite) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.subscribe),
-                        title = { Text(stringResource(R.string.mini_player_show_subscribe)) },
-                        trailingContent = {
-                            Switch(
-                                checked = miniPlayerShowSubscribe,
-                                onCheckedChange = onMiniPlayerShowSubscribeChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (miniPlayerShowSubscribe) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onMiniPlayerShowSubscribeChange(!miniPlayerShowSubscribe) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.speaker_group),
-                        title = { Text(stringResource(R.string.mini_player_show_hardware)) },
-                        trailingContent = {
-                            Switch(
-                                checked = miniPlayerShowHardware,
-                                onCheckedChange = onMiniPlayerShowHardwareChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (miniPlayerShowHardware) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onMiniPlayerShowHardwareChange(!miniPlayerShowHardware) }
-                    )
-                )
-            }
-        )
-
-        Spacer(modifier = Modifier.height(27.dp))
 
         val (lockScreenPlayer, onLockScreenPlayerChange) = rememberPreference(
             com.auramusic.app.constants.LockScreenPlayerKey,
@@ -1634,180 +1463,7 @@ fun AppearanceSettings(
             }
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
-
-        Material3SettingsGroup(
-            title = stringResource(R.string.liquid_glass_settings),
-            items = buildList {
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_lyrics),
-                        title = { Text(stringResource(R.string.liquid_glass_effect)) },
-                        description = { Text(stringResource(R.string.liquid_glass_effect_desc)) },
-                        trailingContent = {
-                            Switch(
-                                checked = liquidGlassEnabled,
-                                onCheckedChange = { enabled ->
-                                    onLiquidGlassEnabledChange(enabled)
-                                },
-                                thumbContent = {
-                                    if (liquidGlassEnabled) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.check),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                }
-                            )
-                        },
-                        onClick = { onLiquidGlassEnabledChange(!liquidGlassEnabled) }
-                    )
-                )
-                if (liquidGlassEnabled) {
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.blur),
-                            title = { Text(stringResource(R.string.liquid_glass_blur_radius)) },
-                            description = { Text("${liquidGlassBlurRadius.toInt()} dp") },
-                            trailingContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .width(120.dp)
-                                        .padding(start = 8.dp)
-                                ) {
-                                    Slider(
-                                        value = liquidGlassBlurRadius,
-                                        onValueChange = { onLiquidGlassBlurRadiusChange(it) },
-                                        valueRange = 5f..40f,
-                                        steps = 6,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            },
-                            onClick = {}
-                        )
-                    )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.rounded_corner),
-                            title = { Text(stringResource(R.string.liquid_glass_corner_radius)) },
-                            description = { Text("${liquidGlassCornerRadius.toInt()} dp") },
-                            trailingContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .width(120.dp)
-                                        .padding(start = 8.dp)
-                                ) {
-                                    Slider(
-                                        value = liquidGlassCornerRadius,
-                                        onValueChange = { onLiquidGlassCornerRadiusChange(it) },
-                                        valueRange = 8f..32f,
-                                        steps = 5,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            },
-                            onClick = {}
-                        )
-                    )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.opacity),
-                            title = { Text(stringResource(R.string.liquid_glass_opacity)) },
-                            description = { Text("${(liquidGlassOpacity * 100).toInt()}%") },
-                            trailingContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .width(120.dp)
-                                        .padding(start = 8.dp)
-                                ) {
-                                    Slider(
-                                        value = liquidGlassOpacity,
-                                        onValueChange = { onLiquidGlassOpacityChange(it) },
-                                        valueRange = 0.05f..0.5f,
-                                        steps = 8,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            },
-                            onClick = {}
-                        )
-                    )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
-                            title = { Text(stringResource(R.string.liquid_glass_apply_home_cards)) },
-                            description = { Text(stringResource(R.string.liquid_glass_apply_home_cards_desc)) },
-                            trailingContent = {
-                                Switch(
-                                    checked = liquidGlassApplyHomeCards,
-                                    onCheckedChange = onLiquidGlassApplyHomeCardsChange,
-                                    thumbContent = {
-                                        if (liquidGlassApplyHomeCards) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.check),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize)
-                                            )
-                                        }
-                                    }
-                                )
-                            },
-                            onClick = { onLiquidGlassApplyHomeCardsChange(!liquidGlassApplyHomeCards) }
-                        )
-                    )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.play),
-                            title = { Text(stringResource(R.string.liquid_glass_apply_player)) },
-                            description = { Text(stringResource(R.string.liquid_glass_apply_player_desc)) },
-                            trailingContent = {
-                                Switch(
-                                    checked = liquidGlassApplyPlayer,
-                                    onCheckedChange = onLiquidGlassApplyPlayerChange,
-                                    thumbContent = {
-                                        if (liquidGlassApplyPlayer) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.check),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize)
-                                            )
-                                        }
-                                    }
-                                )
-                            },
-                            onClick = { onLiquidGlassApplyPlayerChange(!liquidGlassApplyPlayer) }
-                        )
-                    )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.nav_bar),
-                            title = { Text(stringResource(R.string.liquid_glass_apply_nav_bar)) },
-                            description = { Text(stringResource(R.string.liquid_glass_apply_nav_bar_desc)) },
-                            trailingContent = {
-                                Switch(
-                                    checked = liquidGlassApplyNavBar,
-                                    onCheckedChange = onLiquidGlassApplyNavBarChange,
-                                    thumbContent = {
-                                        if (liquidGlassApplyNavBar) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.check),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize)
-                                            )
-                                        }
-                                    }
-                                )
-                            },
-                            onClick = { onLiquidGlassApplyNavBarChange(!liquidGlassApplyNavBar) }
-                        )
-                    )
-                }
-            }
-        )
-
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         var showSensitivityDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -1890,6 +1546,38 @@ fun AppearanceSettings(
                         )
                     },
                     onClick = { onCropAlbumArtChange(!cropAlbumArt) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.simple_lyrics)) },
+                    trailingContent = { Switch(checked = simpleLyrics, onCheckedChange = { onSimpleLyricsChange(!simpleLyrics) }) },
+                    onClick = { onSimpleLyricsChange(!simpleLyrics) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.grid_view),
+                    title = { Text(stringResource(R.string.compact_layout)) },
+                    trailingContent = { Switch(checked = uiScale < 1f, onCheckedChange = { onUiScaleChange(if (uiScale < 1f) 1f else COMPACT_UI_SCALE); activity?.recreate() }) },
+                    onClick = { onUiScaleChange(if (uiScale < 1f) 1f else COMPACT_UI_SCALE); activity?.recreate() }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.album),
+                    title = { Text(stringResource(R.string.record_cover)) },
+                    trailingContent = {
+                        Switch(
+                            checked = recordCover,
+                            onCheckedChange = onRecordCoverChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (recordCover) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onRecordCoverChange(!recordCover) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.palette),
@@ -2024,7 +1712,7 @@ fun AppearanceSettings(
             }
         }
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.lyrics),
@@ -2241,7 +1929,7 @@ fun AppearanceSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.misc),
@@ -2377,26 +2065,6 @@ fun AppearanceSettings(
                     onClick = { onSlimNavChange(!slimNav) }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.group),
-                    title = { Text(stringResource(R.string.listen_together_at_top)) },
-                    trailingContent = {
-                        Switch(
-                            checked = listenTogetherAtTop,
-                            onCheckedChange = onListenTogetherAtTopChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (listenTogetherAtTop) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onListenTogetherAtTopChange(!listenTogetherAtTop) }
-                ),
-                Material3SettingsItem(
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.grid_cell_size)) },
                     description = {
@@ -2412,7 +2080,7 @@ fun AppearanceSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.auto_playlists),
@@ -2521,7 +2189,7 @@ fun AppearanceSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.fonts),

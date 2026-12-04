@@ -5,6 +5,11 @@
 
 package com.auramusic.app
 
+import com.auramusic.app.update.UpdatePrompt
+import com.auramusic.app.update.AppUpdate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.Image
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -136,6 +141,8 @@ import com.auramusic.app.constants.DisableScreenshotKey
 import com.auramusic.app.constants.DynamicThemeKey
 import com.auramusic.app.constants.EnableHighRefreshRateKey
 import com.auramusic.app.constants.ListenTogetherUsernameKey
+import com.auramusic.app.constants.UiScaleKey
+import com.auramusic.app.constants.COMPACT_UI_SCALE
 import com.auramusic.app.constants.MiniPlayerBottomSpacing
 import com.auramusic.app.constants.MiniPlayerHeight
 import com.auramusic.app.constants.NavigationBarAnimationSpec
@@ -244,6 +251,15 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val ACTION_SEARCH = "com.auramusic.app.action.SEARCH"
         private const val ACTION_LIBRARY = "com.auramusic.app.action.LIBRARY"
+    }
+
+    override fun attachBaseContext(base: android.content.Context) {
+        val scale = base.dataStore.get(UiScaleKey, COMPACT_UI_SCALE)
+        val config = Configuration(base.resources.configuration)
+        // A television is read from across the room, so it keeps its size.
+        val isTv = config.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
+        config.densityDpi = (config.densityDpi * if (isTv) 1f else scale).toInt()
+        super.attachBaseContext(base.createConfigurationContext(config))
     }
 
     private fun isRunningOnTv(): Boolean {
@@ -517,8 +533,9 @@ class MainActivity : ComponentActivity() {
                             } catch (e: Exception) {
                                 rawVersion
                             }
-                            // Always show badge if there's a new version available
-                            onLatestVersionNameChange(normalizedVersion)
+                            // Badge and card only for something newer than this app.
+                            onLatestVersionNameChange(if (hasUpdate) normalizedVersion else BuildConfig.VERSION_NAME)
+                            if (hasUpdate) AppUpdate.offer(releaseInfo)
                             
                             // Check if app was just updated for changelog
                             var lastSeenVersion: String? = null
@@ -539,7 +556,8 @@ class MainActivity : ComponentActivity() {
                             if (hasUpdate && notifEnabled) {
                                 val downloadUrl = Updater.getDownloadUrlForCurrentVariant(releaseInfo, preferredVariant, preferredArchitecture)
                                 if (downloadUrl != null) {
-                                    val intent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri())
+                                    // Opens the app, where the update card is waiting.
+                                    val intent = Intent(this@MainActivity, MainActivity::class.java)
 
                                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                                         (PendingIntent.FLAG_IMMUTABLE)
@@ -764,7 +782,7 @@ class MainActivity : ComponentActivity() {
 
                 // Navigation items
                 val navigationItems = remember {
-                    listOf(Screens.Home, Screens.Videos, Screens.Library)
+                    Screens.MainScreens
                 }
                 
                 val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
@@ -1077,10 +1095,28 @@ class MainActivity : ComponentActivity() {
                                 Row {
                                     TopAppBar(
                                         title = {
-                                            Text(
-                                                text = currentTitleRes?.let { stringResource(it) } ?: "",
-                                                style = MaterialTheme.typography.titleLarge,
-                                            )
+                                            // Home wears the name and mark, as music apps do.
+                                            val atHome = currentTitleRes == R.string.home
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                if (atHome) {
+                                                    Image(
+                                                        painter = painterResource(R.drawable.oxide_launcher_foreground),
+                                                        contentDescription = null,
+                                                        modifier = Modifier
+                                                            .padding(end = 8.dp)
+                                                            .size(32.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(0xFF1A0E09))
+                                                            .scale(1.35f),
+                                                    )
+                                                }
+                                                Text(
+                                                    text = if (atHome) stringResource(R.string.app_name)
+                                                        else currentTitleRes?.let { stringResource(it) } ?: "",
+                                                    style = MaterialTheme.typography.titleLarge,
+                                                    fontWeight = if (atHome) FontWeight.Bold else null,
+                                                )
+                                            }
                                         },
                                         actions = {
                                             val isVideosRoute = currentRoute?.startsWith(Screens.Videos.route) == true
@@ -1102,6 +1138,15 @@ class MainActivity : ComponentActivity() {
                                                     Icon(
                                                         painter = painterResource(R.drawable.search),
                                                         contentDescription = stringResource(R.string.search)
+                                                    )
+                                                }
+                                            }
+                                            if (isHomeRoute) {
+                                                // Name that song: listens and finds it.
+                                                IconButton(onClick = { navController.navigate("recognition") }) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.mic),
+                                                        contentDescription = stringResource(R.string.recognize_music)
                                                     )
                                                 }
                                             }
@@ -1453,6 +1498,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    UpdatePrompt()
+
                     // Global voice command overlay (Siri/Gemini-like)
                     VoiceCommandOverlay(
                         state = voiceUiState,
@@ -1486,13 +1533,14 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
 
-        val listenCode = uri.getQueryParameter("code")
-            ?: uri.getQueryParameter("room")
-            ?: uri.pathSegments.getOrNull(1)
-        val isListenLink = uri.pathSegments.firstOrNull() == "listen" || uri.host?.equals("listen", ignoreCase = true) == true
-        if (!listenCode.isNullOrBlank() && isListenLink) {
-            val username = dataStore.get(ListenTogetherUsernameKey, "").ifBlank { "Guest" }
-            listenTogetherManager.joinRoom(listenCode, username)
+        // An Oxide Jam link. Anyone can send one, so the screen asks first.
+        val jamLink = com.auramusic.app.oxidejam.appLinkFromInvite(uri.toString())
+            ?: uri.toString().takeIf { uri.scheme == "oxide" && uri.host == "join" }
+        if (jamLink != null) {
+            if (com.auramusic.app.oxidejam.parsesAsJamLink(jamLink)) {
+                com.auramusic.app.oxidejam.JamController.pendingJoin.value = jamLink
+                navController.navigate("oxide_jam") { launchSingleTop = true }
+            }
             return
         }
 
@@ -1531,7 +1579,8 @@ class MainActivity : ComponentActivity() {
                 val videoId = when {
                     path == "watch" -> uri.getQueryParameter("v")
                     uri.host == "youtu.be" -> uri.pathSegments.firstOrNull()
-                    path == "play" && uri.host == "www.auramusic.site" -> uri.pathSegments.getOrNull(1)
+                    uri.host == "starmarine06.github.io" && uri.pathSegments.getOrNull(1) == "play" -> uri.getQueryParameter("v")
+                    uri.scheme == "oxide" && uri.host == "play" -> uri.pathSegments.firstOrNull()
                     uri.scheme == "auramusic" && uri.host == "play" -> uri.pathSegments.firstOrNull()
                     else -> null
                 }

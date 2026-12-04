@@ -5,6 +5,14 @@
 
 package com.auramusic.app.viewmodels
 
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import com.auramusic.app.constants.HideYoutubeShortsKey
+import com.auramusic.app.constants.UseLoginForBrowse
+import com.auramusic.app.constants.ContentCountryKey
+import com.auramusic.app.constants.ContentLanguageKey
+import com.auramusic.app.App
+import kotlinx.coroutines.delay
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
@@ -57,6 +65,7 @@ import com.auramusic.app.utils.get
 import com.auramusic.app.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -410,7 +419,22 @@ fun markWrappedAsSeen() {
 
             // Home page - independent
             launch {
-                YouTube.home().onSuccess { page ->
+                YouTube.home().onSuccess { first ->
+                    var page = first
+                    // Reloading: gather the later parts too before swapping, or
+                    // shelves from them would blink out and pop back in.
+                    if (homePage.value != null) {
+                        var parts = 0
+                        while (parts++ < FEED_PARTS) {
+                            val next = page.continuation ?: break
+                            val more = YouTube.home(next).getOrNull() ?: break
+                            val seen = page.sections.map { it.title }.toSet()
+                            page = more.copy(
+                                chips = page.chips,
+                                sections = page.sections + more.sections.filter { it.title !in seen },
+                            )
+                        }
+                    }
                     homePage.value = page.copy(
                         sections = page.sections.mapNotNull { section ->
                             val filtered = section.items
@@ -463,6 +487,8 @@ fun markWrappedAsSeen() {
                 homePage.value?.sections?.flatMap { it.items }.orEmpty()
 
         isLoading.value = false
+
+        loadRestOfFeed()
 
         viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
     }
@@ -541,14 +567,36 @@ fun markWrappedAsSeen() {
         communityPlaylists.value = playlists.shuffled()
     }
 
+    private val FEED_PARTS = 5
+    private var restOfFeed: Job? = null
+    private var feedOwner: String? = null
+
     private val _isLoadingMore = MutableStateFlow(false)
-    fun loadMoreYouTubeItems(continuation: String?) {
-        if (continuation == null || _isLoadingMore.value) return
+    /**
+     * YouTube sends the feed a few shelves at a time, and "Listen again" or the
+     * mixes may be in a later part.
+     */
+    private fun loadRestOfFeed() {
+        restOfFeed?.cancel()
+        restOfFeed = viewModelScope.launch(Dispatchers.IO) {
+            repeat(FEED_PARTS) {
+                val next = homePage.value?.continuation ?: return@launch
+                if (selectedChip.value != null) return@launch
+                // A breather between parts keeps scrolling smooth while they arrive.
+                delay(900)
+                loadMoreYouTubeItems(next)?.join()
+                if (homePage.value?.continuation == next) return@launch
+            }
+        }
+    }
+
+    fun loadMoreYouTubeItems(continuation: String?): Job? {
+        if (continuation == null || _isLoadingMore.value) return null
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
 
-        viewModelScope.launch(Dispatchers.IO) {
-            _isLoadingMore.value = true
+        _isLoadingMore.value = true
+        return viewModelScope.launch(Dispatchers.IO) {
             val nextSections = YouTube.home(continuation).getOrNull() ?: run {
                 _isLoadingMore.value = false
                 return@launch
@@ -601,6 +649,18 @@ fun markWrappedAsSeen() {
         }
     }
 
+    private fun forgetFeed() {
+        restOfFeed?.cancel()
+        _isLoadingMore.value = false
+        selectedChip.value = null
+        previousHomePage.value = null
+        homePage.value = null
+        explorePage.value = null
+        accountPlaylists.value = null
+        similarRecommendations.value = null
+        communityPlaylists.value = null
+    }
+
     fun refresh() {
         if (isRefreshing.value) return
         viewModelScope.launch(Dispatchers.IO) {
@@ -632,10 +692,35 @@ fun markWrappedAsSeen() {
                     YouTube.cookie = cookie
                     YouTube.visitorData = visitorData?.takeIf { it.isNotBlank() }
                     YouTube.dataSyncId = dataSyncId
+                    val owner = "$cookie|$dataSyncId"
+                    if (feedOwner != null && feedOwner != owner) forgetFeed()
+                    feedOwner = owner
                     load()
                 }
         }
         
+        // What the feed shows depends on these, so changing one reloads it at once.
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.data
+                .distinctUntilChangedBy { prefs ->
+                    listOf(
+                        prefs[ContentLanguageKey],
+                        prefs[ContentCountryKey],
+                        prefs[UseLoginForBrowse],
+                        prefs[HideExplicitKey],
+                        prefs[HideVideoSongsKey],
+                        prefs[HideYoutubeShortsKey],
+                        prefs[QuickPicksKey],
+                    )
+                }
+                .drop(1)
+                .collectLatest { prefs ->
+                    App.applyContentSettings(prefs)
+                    forgetFeed()
+                    load()
+                }
+        }
+
         // Run sync in separate coroutine with cooldown to avoid blocking UI
         viewModelScope.launch(Dispatchers.IO) {
             syncUtils.tryAutoSync()

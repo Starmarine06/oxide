@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic Tv</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">App-Update-Benachrichtigungen</string>
     <string name="update_channel_name">Aktualisierung</string>
     <string name="update_available_title">Update verfügbar</string>
@@ -279,7 +279,7 @@
     <string name="queue">Frage</string>
     <string name="queue_all_songs">Alle Songs</string>
     <string name="queue_searched_songs">Gesuchte Lieder</string>
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="widget_music_player">Musik-Spieler</string>
     <string name="widget_song_title">Songtitel</string>
     <string name="widget_artist_name">Künstlername</string>
@@ -543,9 +543,9 @@
     <string name="enable_voice_commands">Sprachbefehle aktivieren</string>
     <string name="enable_voice_commands_desc">Aktivieren Sie interaktive Sprachsteuerung mit animiertem Overlay. Sagen Sie Befehle wie \"Play\", \"Next\", oder \"Search Songs\".</string>
     <string name="enable_voice_wake_word">Freies Weckwort</string>
-    <string name="enable_voice_wake_word_desc">Hören Sie kontinuierlich nach \"Hey Aura\", um Sprachbefehle zu aktivieren, ohne den Bildschirm zu berühren. Funktioniert, während die App geöffnet ist.</string>
+    <string name="enable_voice_wake_word_desc">Hören Sie kontinuierlich nach \"Hey Oxide\", um Sprachbefehle zu aktivieren, ohne den Bildschirm zu berühren. Funktioniert, während die App geöffnet ist.</string>
     <string name="voice_wake_word">Individuelles Weckwort</string>
-    <string name="voice_wake_word_desc">Setzen Sie Ihr benutzerdefiniertes Weckwort (Standard: Aura)</string>
+    <string name="voice_wake_word_desc">Setzen Sie Ihr benutzerdefiniertes Weckwort (Standard: Oxide)</string>
     <string name="voice_feedback">Voice Feedback</string>
     <string name="enable_voice_feedback">Sprachantworten aktivieren</string>
     <string name="enable_voice_feedback_desc">Gesprochene Bestätigungen für Sprachbefehle hören</string>
@@ -604,16 +604,16 @@
     <string name="youtube_url_column">YouTube URL Spalte</string>
     <string name="column_label">Spalte %d</string>
     <string name="discord_integration">Individuelle Integration</string>
-    <string name="discord_information">AuraMusic verwendet die KizzyRPC-Bibliothek, um den Status Ihres Discord-Kontos festzulegen. Dies beinhaltet die Verwendung der Discord Gateway-Verbindung, die als Verletzung von Discords TOS angesehen werden kann. Aus diesem Grund sind jedoch keine bekannten Fälle von Benutzerkonten ausgesetzt. Nutzen Sie Ihr eigenes Risiko.\nAuraMusic wird nur Ihren Token extrahieren und alles andere wird lokal gespeichert.</string>
+    <string name="discord_information">Oxide verwendet die KizzyRPC-Bibliothek, um den Status Ihres Discord-Kontos festzulegen. Dies beinhaltet die Verwendung der Discord Gateway-Verbindung, die als Verletzung von Discords TOS angesehen werden kann. Aus diesem Grund sind jedoch keine bekannten Fälle von Benutzerkonten ausgesetzt. Nutzen Sie Ihr eigenes Risiko.\nOxide wird nur Ihren Token extrahieren und alles andere wird lokal gespeichert.</string>
     <string name="dismiss">Entlassung</string>
     <string name="options">Optionen</string>
     <string name="preview">Voransicht</string>
     <string name="enable_discord_rpc">Reiche Präsenz aktivieren</string>
     <string name="discord_use_details">Feld Details verwenden</string>
     <string name="discord_use_details_description">Aktuelles Lied in Discord Details anzeigen</string>
-    <string name="listening_to_auramusic">AuraMusic zuhören</string>
+    <string name="listening_to_auramusic">Oxide zuhören</string>
     <string name="listen_on_youtube_music">Auf YouTube Musik hören</string>
-    <string name="visit_auramusic">AuraMusic besuchen</string>
+    <string name="visit_auramusic">Oxide besuchen</string>
     <string name="lastfm_integration">Letzter Beitrag</string>
     <string name="username">Benutzername</string>
     <string name="password">Passwort vergessen</string>
@@ -719,7 +719,7 @@
     <string name="tap_to_recognize">Tippen Sie auf zu erkennen</string>
     <string name="listening">Hören..</string>
     <string name="processing">Verarbeitung..</string>
-    <string name="play_on_app">Spielen auf AuraMusic</string>
+    <string name="play_on_app">Spielen auf Oxide</string>
     <string name="re_listen">Hört mal zu</string>
     <string name="hum_to_search">Hum zur Suche</string>
     <string name="tap_to_hum">Tap and hum a song</string>
@@ -753,9 +753,9 @@
     <string name="wrapped_intro_title">Ihr Monat in der Musik</string>
     <string name="wrapped_intro_subtitle">Entdecken Sie Ihre Top-Songs, Künstler und mehr</string>
     <string name="wrapped_intro_button">Siehe meine %s</string>
-    <string name="wrapped_logo_content_description">Auramusic Wraped</string>
+    <string name="wrapped_logo_content_description">Oxide Wraped</string>
     <string name="wrapped_thank_you">Danke fürs Zuhören</string>
-    <string name="wrapped_special_thanks">Danke für die Unterstützung von AuraMusic!</string>
+    <string name="wrapped_special_thanks">Danke für die Unterstützung von Oxide!</string>
     <string name="wrapped_close">Schließen</string>
     <string name="wrapped_total_songs_title">Gesamtlieder hören</string>
     <string name="wrapped_total_songs_subtitle">%d Songs</string>
@@ -831,7 +831,7 @@
     <string name="changelog">Änderungen</string>
     <string name="changelog_empty">Noch keine Releases</string>
     <string name="view_on_github">Blick auf GitHub</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
     <string name="list_bullet">•</string>
     <string name="palette_dynamic">Dynamik</string>
     <string name="palette_crimson">Crisson</string>
@@ -860,20 +860,17 @@
     <string name="cd_palette_item">Farbpalette Artikel</string>
     <string name="cd_back">Zurück</string>
     <string name="release_notes">Anmerkungen</string>
-    <string name="crash_title">AuraMusic ist abgestürzt</string>
+    <string name="crash_title">Oxide ist abgestürzt</string>
     <string name="crash_description">Ein unerwarteter Fehler aufgetreten</string>
     <string name="crash_no_log">Keine Anmeldung verfügbar</string>
     <string name="crash_report_subject">Crash-Bericht</string>
     <string name="crash_share_title">Crash-Bericht teilen</string>
     <string name="crash_close">App schließen</string>
     <string name="crash_share_logs">Protokolle teilen</string>
-    <string name="download_desc">%s</string>
     <string name="download_playlist_desc">Alle Songs in der Playlist herunterladen</string>
     <string name="download_in_progress_desc">Download im Fortschritt</string>
     <string name="remove_download_playlist_desc">Entfernen der heruntergeladenen Songs</string>
-    <string name="edit_desc">%s</string>
-    <string name="delete_desc">Löschen %s</string>
-    <string name="share_desc">%s</string>
+    <string name="delete_desc">Löschen</string>
     <string name="add_to_queue_desc">Zur Warteschlange hinzufügen</string>
     <string name="play_next_desc">Jetzt spielen</string>
     <string name="add_to_playlist_desc">Zur Playlist hinzufügen</string>

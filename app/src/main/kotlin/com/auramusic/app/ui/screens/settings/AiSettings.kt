@@ -310,7 +310,7 @@ fun AiSettings(
                 ).filterNotNull()
             )
 
-            Spacer(modifier = Modifier.height(27.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Material3SettingsGroup(
                 title = stringResource(R.string.ai_setup_guide),
@@ -337,7 +337,7 @@ fun AiSettings(
                 )
             )
 
-            Spacer(modifier = Modifier.height(27.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Material3SettingsGroup(
                 title = stringResource(R.string.ai_auto_translate),
@@ -394,7 +394,7 @@ fun AiSettings(
                 }
             )
 
-            Spacer(modifier = Modifier.height(27.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Material3SettingsGroup(
                 title = stringResource(R.string.ai_translation_mode),

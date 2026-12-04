@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AuraMusic</string>
-    <string name="app_name_tv">AuraMusic Tv</string>
+    <string name="app_name">Oxide</string>
+    <string name="app_name_tv">Oxide TV</string>
     <string name="update_channel_desc">إخطارات تحديث التطبيقات</string>
     <string name="update_channel_name">المستجدات</string>
     <string name="new_releases_channel_desc">إخطارات إطلاق جديدة للفنانين المشتركين</string>
@@ -333,7 +333,7 @@
     <string name="queue">Queue</string>
     <string name="queue_all_songs">كل الأغاني</string>
     <string name="queue_searched_songs">الأغاني البحثية</string>
-    <string name="music_player">AuraMusic</string>
+    <string name="music_player">Oxide</string>
     <string name="widget_music_player">Music Player</string>
     <string name="widget_song_title">لقب أغنية</string>
     <string name="widget_artist_name">الاسم الفني</string>
@@ -677,9 +677,9 @@
     <string name="enable_discord_rpc">Enable Rich Presence</string>
     <string name="discord_use_details">تفاصيل الاستخدام</string>
     <string name="discord_use_details_description">أعرض الأغنية الحالية على التفاصيل</string>
-    <string name="listening_to_auramusic">الاستماع إلى AuraMusic</string>
+    <string name="listening_to_auramusic">الاستماع إلى Oxide</string>
     <string name="listen_on_youtube_music">استمع إلى موسيقى اليوتيوب</string>
-    <string name="visit_auramusic">Visit AuraMusic</string>
+    <string name="visit_auramusic">Visit Oxide</string>
     <string name="lastfm_integration">الاندماج الأخير</string>
     <string name="username">المستعمل</string>
     <string name="password">كلمة السر</string>
@@ -785,7 +785,7 @@
     <string name="tap_to_recognize">Tap to recognize</string>
     <string name="listening">الاستماع..</string>
     <string name="processing">تجهيز..</string>
-    <string name="play_on_app">اللعب على AuraMusic</string>
+    <string name="play_on_app">اللعب على Oxide</string>
     <string name="re_listen">اسمعني</string>
     <string name="no_match_found">لا يوجد تطابق</string>
     <string name="try_again">حاول مرة أخرى</string>
@@ -819,7 +819,7 @@
     <string name="wrapped_intro_title">شهرك في الموسيقى</string>
     <string name="wrapped_intro_subtitle">إكتشفوا أغانيكم العليا و الفنانين و المزيد</string>
     <string name="wrapped_intro_button">انظر يا (X7X)</string>
-    <string name="wrapped_logo_content_description">AuraMusic Wrapped</string>
+    <string name="wrapped_logo_content_description">Oxide Wrapped</string>
     <string name="wrapped_thank_you">شكراً لسماعك</string>
     <string name="wrapped_special_thanks">شكراً خاصاً لك لدعم (أوراموسيك)!</string>
     <string name="wrapped_close">اقترب</string>
@@ -898,7 +898,7 @@
     <string name="changelog">التغيير</string>
     <string name="changelog_empty">لم يتم الإطلاق بعد</string>
     <string name="view_on_github">View on GitHub</string>
-    <string name="github_releases_url">https://github.com/TeamAuraMusic/AuraMusic/releases</string>
+    <string name="github_releases_url">https://github.com/Starmarine06/oxide/releases</string>
     <string name="list_bullet">•</string>
     <string name="palette_dynamic">الديناميكية</string>
     <string name="palette_crimson">Crimson</string>
@@ -927,20 +927,20 @@
     <string name="cd_palette_item">مادة شاحبة اللون</string>
     <string name="cd_back">العودة</string>
     <string name="release_notes">ملاحظات الإصدار</string>
-    <string name="crash_title">AuraMusic تحطمت</string>
+    <string name="crash_title">Oxide تحطمت</string>
     <string name="crash_description">حدث خطأ غير متوقع</string>
     <string name="crash_no_log">No log available</string>
     <string name="crash_report_subject">تقرير الطفح الجلدي</string>
     <string name="crash_share_title">تقرير تحطم الحصة</string>
     <string name="crash_close">اقترب</string>
     <string name="crash_share_logs">سجلات التقاسم</string>
-    <string name="download_desc">حمولة %s</string>
+    <string name="download_desc">حمولة</string>
     <string name="download_playlist_desc">تحميل كل الأغاني في قائمة اللعب</string>
     <string name="download_in_progress_desc">قيد التنفيذ</string>
     <string name="remove_download_playlist_desc">إزالة الأغاني المحملة</string>
-    <string name="edit_desc">Edit %s</string>
-    <string name="delete_desc">تحذف [X7]</string>
-    <string name="share_desc">حصة %s</string>
+    <string name="edit_desc">Edit</string>
+    <string name="delete_desc">تحذف</string>
+    <string name="share_desc">حصة</string>
     <string name="add_to_queue_desc">مضافا إليه</string>
     <string name="play_next_desc">شغل التالي</string>
     <string name="add_to_playlist_desc">إضافة إلى القائمة</string>

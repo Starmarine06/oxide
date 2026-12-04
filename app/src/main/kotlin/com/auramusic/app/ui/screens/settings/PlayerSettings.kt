@@ -170,7 +170,7 @@ fun PlayerSettings(
 
     val (auraCanvasEnabled, onAuraCanvasEnabledChange) = rememberPreference(
         AuraCanvasEnabledKey,
-        defaultValue = true
+        defaultValue = false
     )
     val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(
         AutoLoadMoreKey,
@@ -234,7 +234,7 @@ fun PlayerSettings(
     )
     val (enableVoiceCommands, onEnableVoiceCommandsChange) = rememberPreference(EnableVoiceCommandsKey, defaultValue = true)
     val (enableVoiceWakeWord, onEnableVoiceWakeWordChange) = rememberPreference(EnableVoiceWakeWordKey, defaultValue = false)
-    val (voiceWakeWord, onVoiceWakeWordChange) = rememberPreference(VoiceWakeWordKey, defaultValue = "Aura")
+    val (voiceWakeWord, onVoiceWakeWordChange) = rememberPreference(VoiceWakeWordKey, defaultValue = "Oxide")
 
     var showAudioQualityDialog by remember {
         mutableStateOf(false)
@@ -642,7 +642,7 @@ fun PlayerSettings(
             }
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = "SponsorBlock",
@@ -839,7 +839,7 @@ fun PlayerSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.queue),
@@ -1036,7 +1036,7 @@ fun PlayerSettings(
             )
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.misc),
@@ -1103,7 +1103,7 @@ fun PlayerSettings(
                 )
             )
         )
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Voice Command Settings
         var showWakeWordDialog by rememberSaveable { mutableStateOf(false) }
@@ -1240,7 +1240,7 @@ fun PlayerSettings(
                 buttons = {
                     TextButton(
                         onClick = { 
-                            tempWakeWord = "Aura"
+                            tempWakeWord = "Oxide"
                         }
                     ) {
                         Text(stringResource(R.string.reset))
@@ -1285,7 +1285,7 @@ fun PlayerSettings(
                     )
                     
                     Text(
-                        text = "Say \"OK Aura\", \"Hey Aura\", or \"Hello Aura\" to activate",
+                        text = "Say \"OK Oxide\", \"Hey Oxide\", or \"Hello Oxide\" to activate",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

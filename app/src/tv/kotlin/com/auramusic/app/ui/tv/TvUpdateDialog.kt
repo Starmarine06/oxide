@@ -88,7 +88,7 @@ fun TvUpdateDialog(
             ) {
                 when (phase) {
                     TvUpdatePhase.Idle -> {
-                        Text("A new version of AuraMusic Tv is available. Would you like to download it?")
+                        Text("A new version of Oxide TV is available. Would you like to download it?")
                         if (info.description.isNotBlank()) {
                             Text(
                                 "What's new",
@@ -122,7 +122,7 @@ fun TvUpdateDialog(
 
                     TvUpdatePhase.NeedsPermission -> {
                         Text(
-                            "Allow AuraMusic to install unknown apps, then choose Install again to finish updating.",
+                            "Allow Oxide to install unknown apps, then choose Install again to finish updating.",
                         )
                     }
 
@@ -298,7 +298,7 @@ fun TvUpdateInstallStatus(
             }
 
             TvUpdatePhase.NeedsPermission -> Text(
-                text = "Allow AuraMusic to install unknown apps, then choose Install again.",
+                text = "Allow Oxide to install unknown apps, then choose Install again.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.tertiary,
             )

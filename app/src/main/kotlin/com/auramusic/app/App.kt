@@ -5,6 +5,8 @@
 
 package com.auramusic.app
 
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import androidx.datastore.preferences.core.Preferences
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -127,18 +129,8 @@ class App : Application(), SingletonImageLoader.Factory {
 
     private suspend fun initializeSettings() {
         val settings = dataStore.data.first()
-        val locale = Locale.getDefault()
-        val languageTag = locale.language
-
-        YouTube.locale = YouTubeLocale(
-            gl = settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT }
-                ?: locale.country.takeIf { it in CountryCodeToName }
-                ?: "US",
-            hl = settings[ContentLanguageKey]?.takeIf { it != SYSTEM_DEFAULT }
-                ?: locale.language.takeIf { it in LanguageCodeToName }
-                ?: languageTag.takeIf { it in LanguageCodeToName }
-                ?: "en"
-        )
+        val languageTag = Locale.getDefault().language
+        applyContentSettings(settings)
 
         if (languageTag == "zh-TW") {
             KuGou.useTraditionalChinese = true
@@ -180,8 +172,6 @@ class App : Application(), SingletonImageLoader.Factory {
             }
         }
 
-        YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
-
         val channel = NotificationChannel(
             "updates",
             getString(R.string.update_channel_name),
@@ -213,6 +203,12 @@ class App : Application(), SingletonImageLoader.Factory {
     }
 
     private fun observeSettingsChanges() {
+        applicationScope.launch(Dispatchers.IO) {
+            dataStore.data
+                .distinctUntilChangedBy { Triple(it[ContentCountryKey], it[ContentLanguageKey], it[UseLoginForBrowse]) }
+                .collect { applyContentSettings(it) }
+        }
+
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
                 .map { it[VisitorDataKey] }
@@ -298,7 +294,8 @@ class App : Application(), SingletonImageLoader.Factory {
             dataStore.data.map { it[MaxImageCacheSizeKey] ?: defaultCacheSize }.first()
         }
         return ImageLoader.Builder(this).apply {
-            crossfade(true)
+            // Every picture fades in as it arrives.
+            crossfade(350)
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             // Memory cache for fast image loading (prevents network requests on recomposition)
             memoryCache {
@@ -344,6 +341,20 @@ class App : Application(), SingletonImageLoader.Factory {
     }
 
     companion object {
+        /** Applies the settings that live in the YouTube client rather than on screen. */
+        fun applyContentSettings(settings: Preferences) {
+            val locale = Locale.getDefault()
+            YouTube.locale = YouTubeLocale(
+                gl = settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT }
+                    ?: locale.country.takeIf { it in CountryCodeToName }
+                    ?: "US",
+                hl = settings[ContentLanguageKey]?.takeIf { it != SYSTEM_DEFAULT }
+                    ?: locale.language.takeIf { it in LanguageCodeToName }
+                    ?: "en",
+            )
+            YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
+        }
+
         suspend fun forgetAccount(context: Context) {
             val staleToken = context.dataStore[InnerTubeOAuthTokenKey]
             context.dataStore.edit { settings ->

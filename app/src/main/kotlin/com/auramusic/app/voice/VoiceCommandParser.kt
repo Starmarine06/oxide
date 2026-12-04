@@ -2,7 +2,7 @@ package com.auramusic.app.voice
 
 object VoiceCommandParser {
 
-    private val defaultWakeWords = listOf("hey aura", "hello aura", "ok aura", "hey aura music", "aura")
+    private val defaultWakeWords = listOf("hey oxide", "hello oxide", "ok oxide", "oxide")
 
     data class WakeWordMatch(
         val detected: Boolean,

@@ -42,7 +42,7 @@ class CompactWideWidgetReceiver : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_compact_wide)
                 views.setTextViewText(R.id.widget_wide_song_title, context.getString(R.string.no_song_playing))
                 views.setTextViewText(R.id.widget_wide_artist_name, context.getString(R.string.tap_to_open))
-                views.setImageViewResource(R.id.widget_wide_play_pause, R.drawable.ic_widget_play_low)
+                views.setImageViewResource(R.id.widget_wide_play_pause, R.drawable.ic_widget_play)
                 views.setImageViewResource(R.id.widget_wide_like_button, R.drawable.ic_widget_heart_outline_nav)
                 views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent(context))
                 views.setOnClickPendingIntent(R.id.widget_wide_play_pause, getActionIntent(context, ACTION_COMPACT_WIDE_PLAY_PAUSE))

@@ -6,6 +6,7 @@ import com.auramusic.innertube.models.Artist
 import com.auramusic.innertube.models.ArtistItem
 import com.auramusic.innertube.models.BrowseEndpoint
 import com.auramusic.innertube.models.MusicCarouselShelfRenderer
+import com.auramusic.innertube.models.MusicResponsiveListItemRenderer
 import com.auramusic.innertube.models.MusicTwoRowItemRenderer
 import com.auramusic.innertube.models.PlaylistItem
 import com.auramusic.innertube.models.SectionListRenderer
@@ -50,13 +51,41 @@ data class HomePage(
                     label = renderer.header.musicCarouselShelfBasicHeaderRenderer.strapline?.runs?.firstOrNull()?.text,
                     thumbnail = renderer.header.musicCarouselShelfBasicHeaderRenderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl(),
                     endpoint = renderer.header.musicCarouselShelfBasicHeaderRenderer.moreContentButton?.buttonRenderer?.navigationEndpoint?.browseEndpoint,
-                    items = renderer.contents.mapNotNull {
-                        it.musicTwoRowItemRenderer
-                    }.mapNotNull {
-                        fromMusicTwoRowItemRenderer(it)
+                    // Shelves hold either tiles or list rows ("Song mixes",
+                    // "Covers and remixes"); keep both.
+                    items = renderer.contents.mapNotNull { content ->
+                        content.musicTwoRowItemRenderer?.let { fromMusicTwoRowItemRenderer(it) }
+                            ?: content.musicResponsiveListItemRenderer?.let { fromListRow(it) }
                     }.ifEmpty {
                         return null
                     }
+                )
+            }
+
+            private fun fromListRow(renderer: MusicResponsiveListItemRenderer): SongItem? {
+                val columns = renderer.flexColumns.map {
+                    it.musicResponsiveListItemFlexColumnRenderer.text?.runs.orEmpty()
+                }
+                // "Artist & Artist • 1.2M views": the artists come before the dot.
+                val artists = columns.getOrNull(1).orEmpty()
+                    .takeWhile { it.text.trim() != "\u2022" }
+                    .oddElements()
+                    .map { Artist(name = it.text, id = it.navigationEndpoint?.browseEndpoint?.browseId) }
+                val album = columns.flatten().firstOrNull {
+                    it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPREb_") == true
+                }
+                return SongItem(
+                    id = PageHelper.videoId(renderer) ?: return null,
+                    title = columns.firstOrNull()?.firstOrNull()?.text ?: return null,
+                    artists = artists,
+                    album = album?.let { Album(name = it.text, id = it.navigationEndpoint!!.browseEndpoint!!.browseId) },
+                    duration = null,
+                    musicVideoType = renderer.musicVideoType,
+                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                    explicit = renderer.badges?.any {
+                        it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
+                    } == true,
+                    endpoint = PageHelper.watchEndpoint(renderer),
                 )
             }
 
@@ -137,8 +166,8 @@ data class HomePage(
                                 ?.watchPlaylistEndpoint ?: return null,
                             shuffleEndpoint = renderer.menu?.menuRenderer?.items?.find {
                                 it.menuNavigationItemRenderer?.icon?.iconType == "MUSIC_SHUFFLE"
-                            }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint ?: return null,
-                            radioEndpoint = renderer.menu.menuRenderer.items.find {
+                            }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint,
+                            radioEndpoint = renderer.menu?.menuRenderer?.items?.find {
                                 it.menuNavigationItemRenderer?.icon?.iconType == "MIX"
                             }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint
                         )
@@ -151,10 +180,10 @@ data class HomePage(
                             thumbnail = renderer.thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
                             shuffleEndpoint = renderer.menu?.menuRenderer?.items?.find {
                                 it.menuNavigationItemRenderer?.icon?.iconType == "MUSIC_SHUFFLE"
-                            }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint ?: return null,
-                            radioEndpoint = renderer.menu.menuRenderer.items.find {
+                            }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint,
+                            radioEndpoint = renderer.menu?.menuRenderer?.items?.find {
                                 it.menuNavigationItemRenderer?.icon?.iconType == "MIX"
-                            }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint ?: return null,
+                            }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint,
                         )
                     }
 

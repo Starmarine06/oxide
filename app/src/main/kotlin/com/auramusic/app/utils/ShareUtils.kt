@@ -170,7 +170,7 @@ object ShareUtils {
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawText("AuraMusic", 140f, brandingY + 8, logoPaint)
+            canvas.drawText("Oxide", 140f, brandingY + 8, logoPaint)
 
             // "Listen To" badge - positioned below album art
             val badgeWidth = 280f
@@ -263,7 +263,7 @@ object ShareUtils {
 
             // Modern footer with deep link
             val footerY = cardHeight - 80
-            val deepLink = "auramusic.site/play/${songData.id}"
+            val deepLink = "starmarine06.github.io/oxide/play"
 
             // Footer background bar
             val footerBgPaint = Paint().apply {
@@ -279,7 +279,7 @@ object ShareUtils {
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 isAntiAlias = true
             }
-            val footerText = "Tap to listen on AuraMusic"
+            val footerText = "Listen on Oxide"
             val footerTextWidth = footerPaint.measureText(footerText)
             canvas.drawText(footerText, ((cardWidth.toFloat() - footerTextWidth)/2), footerY.toFloat() + 15f, footerPaint)
 
@@ -313,11 +313,11 @@ object ShareUtils {
         platform: SharePlatform,
         cardFile: File? = null
     ) {
-        val deepLink = "https://www.auramusic.site/play/${songData.id}"
+        val deepLink = "https://starmarine06.github.io/oxide/play/?v=${songData.id}"
 
         val shareText = buildString {
             append("🎵 ${songData.title} - ${songData.artist}\n")
-            append("Tap to play in AuraMusic: $deepLink")
+            append("Tap to play in Oxide: $deepLink")
         }
 
         val intent = Intent().apply {
@@ -361,8 +361,8 @@ object ShareUtils {
         songData: SongShareData,
         cardFile: File? = null
     ) {
-        val shareLink = "https://www.auramusic.site/play/${songData.id}"
-        val shareText = "🎵 ${songData.title} - ${songData.artist}\nTap to play in AuraMusic: $shareLink"
+        val shareLink = "https://starmarine06.github.io/oxide/play/?v=${songData.id}"
+        val shareText = "🎵 ${songData.title} - ${songData.artist}\nTap to play in Oxide: $shareLink"
 
         val intent = Intent().apply {
             action = Intent.ACTION_SEND

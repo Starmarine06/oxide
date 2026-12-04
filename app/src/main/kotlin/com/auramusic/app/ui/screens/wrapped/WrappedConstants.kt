@@ -36,5 +36,5 @@ object WrappedConstants {
     
     // Playlist name with AuraMusic branding
     val PLAYLIST_NAME: String
-        get() = "AuraMusic $displayMonthYear"
+        get() = "Oxide $displayMonthYear"
 }

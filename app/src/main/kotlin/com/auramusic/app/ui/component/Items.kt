@@ -7,6 +7,8 @@
 
 package com.auramusic.app.ui.component
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import com.auramusic.app.offline.PlaylistDownloadBar
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -314,7 +316,7 @@ fun ListItem(
     },
     thumbnailContent = thumbnailContent,
     trailingContent = trailingContent,
-    modifier = modifier,
+    modifier = modifier.pressScale(),
     isSelected = isSelected,
     isActive = isActive
 )
@@ -347,7 +349,7 @@ fun ListItem(
     },
     thumbnailContent = thumbnailContent,
     trailingContent = trailingContent,
-    modifier = modifier,
+    modifier = modifier.pressScale(),
     isSelected = isSelected,
     isActive = isActive
 )
@@ -860,6 +862,7 @@ fun PlaylistListItem(
     },
     badges = badges,
     thumbnailContent = {
+        Box {
         PlaylistThumbnail(
             thumbnails = playlist.thumbnails,
             size = ListThumbnailSize,
@@ -882,6 +885,8 @@ fun PlaylistListItem(
             },
             shape = RoundedCornerShape(ThumbnailCornerRadius)
         )
+        PlaylistDownloadBar(playlist.id, Modifier.matchParentSize().wrapContentHeight(Alignment.Bottom))
+        }
     },
     trailingContent = trailingContent,
     modifier = modifier
@@ -988,6 +993,7 @@ fun PlaylistGridItem(
             },
             shape = RoundedCornerShape(ThumbnailCornerRadius)
         )
+        PlaylistDownloadBar(playlist.id, Modifier.align(Alignment.BottomCenter))
     },
     fillMaxWidth = fillMaxWidth,
     modifier = modifier
@@ -1092,6 +1098,7 @@ fun YouTubeListItem(
             },
             badges = badges,
             thumbnailContent = {
+                Box {
                 ItemThumbnail(
                     thumbnailUrl = item.thumbnail,
                     albumIndex = albumIndex,
@@ -1101,6 +1108,8 @@ fun YouTubeListItem(
                     shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
                     modifier = Modifier.size(ListThumbnailSize)
                 )
+                if (item is PlaylistItem) PlaylistDownloadBar(item.id, Modifier.matchParentSize().wrapContentHeight(Alignment.Bottom))
+                }
             },
             trailingContent = trailingContent,
             modifier = modifier,
@@ -1195,6 +1204,7 @@ fun YouTubeGridItem(
             isPlaying = isPlaying,
             shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
         )
+        if (item is PlaylistItem) PlaylistDownloadBar(item.id, Modifier.align(Alignment.BottomCenter))
 
         if (item is SongItem && !isActive) {
             OverlayPlayButton(

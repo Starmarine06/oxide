@@ -5,6 +5,7 @@
 
 package com.auramusic.app.ui.menu
 
+import com.auramusic.app.oxidejam.jamMenuItem
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
@@ -408,6 +409,7 @@ fun SongMenu(
         item {
             Material3MenuGroup(
                 items = listOfNotNull(
+                    jamMenuItem(song.id, song.song.title, onDismiss),
                     if (listenTogetherManager != null && listenTogetherManager.isInRoom && !listenTogetherManager.isHost) {
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.suggest_to_host)) },

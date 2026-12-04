@@ -5,6 +5,7 @@
 
 package com.auramusic.app.ui.screens.playlist
 
+import com.auramusic.app.offline.PlaylistDownloadBar
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -1228,6 +1229,7 @@ fun LocalPlaylistHeader(
                         )
                     }
                 }
+                PlaylistDownloadBar(playlist.id, Modifier.align(Alignment.BottomCenter))
                 if (editable && playlist.thumbnails.isNotEmpty()) {
                     OverlayEditButton(
                         visible = true,

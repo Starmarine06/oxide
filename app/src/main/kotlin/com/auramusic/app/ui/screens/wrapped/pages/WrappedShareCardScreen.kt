@@ -177,7 +177,7 @@ private fun generateShareCardBitmap(context: Context, state: WrappedState): Bitm
         textAlign = Paint.Align.CENTER
         isAntiAlias = true
     }
-    canvas.drawText("AuraMusic", width / 2f, 200f, titlePaint)
+    canvas.drawText("Oxide", width / 2f, 200f, titlePaint)
 
     val subtitlePaint = Paint().apply {
         color = android.graphics.Color.parseColor("#B0B0B0")
@@ -254,7 +254,7 @@ private fun generateShareCardBitmap(context: Context, state: WrappedState): Bitm
         textAlign = Paint.Align.CENTER
         isAntiAlias = true
     }
-    canvas.drawText("Made with AuraMusic", width / 2f, height - 100f, footerPaint)
+    canvas.drawText("Made with Oxide", width / 2f, height - 100f, footerPaint)
 
     return bitmap
 }
@@ -262,7 +262,7 @@ private fun generateShareCardBitmap(context: Context, state: WrappedState): Bitm
 private fun saveAndShareBitmap(context: Context, bitmap: Bitmap) {
     val file = File(
         context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
-        "AuraMusic_Wrapped_${System.currentTimeMillis()}.png"
+        "Oxide_Wrapped_${System.currentTimeMillis()}.png"
     )
     FileOutputStream(file).use { out ->
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -278,7 +278,7 @@ private fun saveAndShareBitmap(context: Context, bitmap: Bitmap) {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        putExtra(Intent.EXTRA_TEXT, "Check out my ${WrappedConstants.displayMonthYear} music stats on AuraMusic!")
+        putExtra(Intent.EXTRA_TEXT, "Check out my ${WrappedConstants.displayMonthYear} music stats on Oxide!")
     }
     context.startActivity(Intent.createChooser(shareIntent, "Share Wrapped Stats"))
 }
