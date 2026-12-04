@@ -143,6 +143,8 @@ private fun Lobby() {
     ) {
         Text(stringResource(R.string.jam_join))
     }
+    HorizontalDivider()
+    PairedComputer()
 }
 
 @Composable

@@ -863,6 +863,7 @@ class MusicService :
         player = createExoPlayer()
         player.addListener(this@MusicService)
         JamController.attach(this)
+        com.auramusic.app.oxidejam.ContinueController.attach(this)
 
         // Add video error listener for automatic fallback
         player.addListener(object : Player.Listener {
@@ -4168,6 +4169,7 @@ class MusicService :
     override fun onDestroy() {
         isRunning = false
         JamController.detach(this)
+        com.auramusic.app.oxidejam.ContinueController.detach(this)
 
         try {
             unregisterReceiver(screenStateReceiver)

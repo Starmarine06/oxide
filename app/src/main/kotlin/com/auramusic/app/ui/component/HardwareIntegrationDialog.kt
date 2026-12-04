@@ -197,6 +197,7 @@ fun HardwareIntegrationDialog(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            com.auramusic.app.oxidejam.YourDevices(onDismiss)
             Text(
                 text = "Audio devices",
                 style = MaterialTheme.typography.titleLarge,

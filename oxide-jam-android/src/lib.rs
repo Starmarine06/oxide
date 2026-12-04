@@ -3,6 +3,7 @@
 //! should do. Everything else, the network included, happens here.
 
 pub mod engine;
+mod pairing;
 
 use engine::{Engine, Out};
 use serde_json::Value;
@@ -18,6 +19,7 @@ pub struct Jam {
     listening: Mutex<Option<Arc<AtomicBool>>>,
     to_app: Mutex<Sender<String>>,
     from_engine: Mutex<Receiver<String>>,
+    pairing: pairing::Pairing,
 }
 
 fn now_ms() -> u64 {
@@ -36,6 +38,7 @@ impl Jam {
             listening: Mutex::default(),
             to_app: Mutex::new(to_app),
             from_engine: Mutex::new(from_engine),
+            pairing: Default::default(),
         })
     }
 
@@ -55,9 +58,12 @@ impl Jam {
         }
     }
 
-    fn toast(&self, text: &str) {
-        let event = serde_json::json!({ "do": "toast", "text": text });
+    fn emit(&self, event: Value) {
         let _ = self.to_app.lock().unwrap().send(event.to_string());
+    }
+
+    fn toast(&self, text: &str) {
+        self.emit(serde_json::json!({ "do": "toast", "text": text }));
     }
 
     fn unfollow(&self) {
@@ -130,7 +136,11 @@ impl Jam {
         let number = |key: &str| r[key].as_f64().unwrap_or(0.0);
         let index = r["index"].as_u64().map(|i| i as usize);
         let now = now_ms();
-        match r["op"].as_str().unwrap_or_default() {
+        let op = r["op"].as_str().unwrap_or_default();
+        if op.starts_with("pair_") {
+            return self.pairing_call(op, &r, now);
+        }
+        match op {
             "host" => self.step(|e| e.host(&text("relay"), format!("oxide-{}", random_hex(12)), now)),
             "join" => self.step(|e| e.join(&text("code"), format!("Listener-{}", random_hex(4)), now)),
             "leave" => self.step(|e| e.leave()),

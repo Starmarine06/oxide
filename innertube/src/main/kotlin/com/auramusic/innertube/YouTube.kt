@@ -1206,6 +1206,57 @@ object YouTube {
         innerTube.createPlaylist(WEB_REMIX, title).body<CreatePlaylistResponse>().playlistId
     }
 
+    suspend fun createPrivatePlaylist(title: String, description: String) = runCatching {
+        innerTube.createPlaylist(WEB_REMIX, title, description).body<CreatePlaylistResponse>().playlistId
+    }
+
+    /** The signed-in account's own playlists called [title]. */
+    suspend fun ownPlaylistsNamed(title: String): Result<List<OwnPlaylist>> = runCatching {
+        fun walk(node: JsonElement, found: (String, JsonElement) -> Unit) {
+            when (node) {
+                is JsonObject -> node.forEach { (key, value) ->
+                    found(key, value)
+                    walk(value, found)
+                }
+                is JsonArray -> node.forEach { walk(it, found) }
+                else -> Unit
+            }
+        }
+        fun JsonElement?.at(key: String) = (this as? JsonObject)?.get(key)
+        fun JsonElement?.string() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+        fun JsonElement?.runs() = (at("runs") as? JsonArray)?.joinToString("") { it.at("text").string().orEmpty() }.orEmpty()
+
+        val ids = linkedSetOf<String>()
+        var more: String? = null
+        var pages = 0
+        do {
+            val data = innerTube.browse(
+                client = WEB_REMIX,
+                browseId = "FEmusic_liked_playlists".takeIf { more == null },
+                continuation = more,
+                setLogin = true,
+            ).body<JsonObject>()
+            // An unreadable library must not look like an empty one.
+            check(listOf("contents", "continuationContents", "onResponseReceivedActions").any { it in data })
+            more = null
+            walk(data) { key, value ->
+                if (key == "musicTwoRowItemRenderer" && value.at("title").runs() == title) {
+                    value.at("navigationEndpoint").at("browseEndpoint").at("browseId").string()?.let(ids::add)
+                }
+                if (key == "nextContinuationData") more = value.at("continuation").string()
+                if (key == "continuationCommand") more = value.at("token").string()
+            }
+        } while (more != null && ++pages < 10)
+
+        ids.take(5).map { id ->
+            val data = innerTube.browse(client = WEB_REMIX, browseId = id, setLogin = true).body<JsonObject>()
+            // Only the owner of a playlist is sent its edit header.
+            var header: JsonElement? = null
+            walk(data) { key, value -> if (key == "musicPlaylistEditHeaderRenderer") header = value }
+            OwnPlaylist(id, header.at("description").runs(), header.at("privacy").string().orEmpty())
+        }
+    }
+
     suspend fun renamePlaylist(playlistId: String, name: String) = runCatching {
         innerTube.renamePlaylist(WEB_REMIX, playlistId, name)
     }
@@ -2040,3 +2091,5 @@ private fun String.isSubscriptionOptionLabel(): Boolean =
         "subscribed",
         "subscribe",
     )
+
+data class OwnPlaylist(val id: String, val description: String, val privacy: String)

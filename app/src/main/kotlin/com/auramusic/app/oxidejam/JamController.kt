@@ -199,6 +199,11 @@ object JamController {
     // ---- what the Jam asks of us -----------------------------------------
 
     private fun handle(event: JSONObject) {
+        // "Continue here" shares the library and its events.
+        if (event.getString("do").startsWith("pair_")) {
+            ContinueController.handle(event)
+            return
+        }
         Timber.tag(TAG).d("%s", event)
         val player = player
         when (event.getString("do")) {

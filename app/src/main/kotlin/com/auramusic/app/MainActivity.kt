@@ -351,6 +351,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.auramusic.app.oxidejam.ContinueController.look()
         VideoPictureInPicture.attach(this)
         ContextCompat.registerReceiver(
             this,
@@ -1499,6 +1500,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     UpdatePrompt()
+                    com.auramusic.app.oxidejam.ContinuePrompts()
 
                     // Global voice command overlay (Siri/Gemini-like)
                     VoiceCommandOverlay(
@@ -1532,6 +1534,12 @@ class MainActivity : ComponentActivity() {
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
+
+        // A computer asking to be paired. Anyone can send a link, so ask first.
+        com.auramusic.app.oxidejam.pairLink(uri.toString())?.let {
+            com.auramusic.app.oxidejam.ContinueController.pendingPair.value = it
+            return
+        }
 
         // An Oxide Jam link. Anyone can send one, so the screen asks first.
         val jamLink = com.auramusic.app.oxidejam.appLinkFromInvite(uri.toString())

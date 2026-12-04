@@ -96,6 +96,19 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="oxide" android:host="join" />
             </intent-filter>
+            <!-- Pairing with a computer for "Continue here" -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="oxide" android:host="pair" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="starmarine06.github.io" android:pathPrefix="/oxide/pair" />
+            </intent-filter>
             <!-- The invite page, for phones that let the app open it -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
