@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A song for you | Oxide</title>
+<meta name="description" content="Someone sent you a song on Oxide.">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #121212; color: #fff; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+  main { max-width: 22rem; padding: 2rem 1.25rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+  p { color: #b3b3b3; }
+  a, button { display: block; width: 100%; box-sizing: border-box; margin-top: .75rem; padding: .8rem; border: 0; border-radius: 999px; font: 600 1rem system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  #open { background: #d93025; color: #fff; }
+  .other { background: #2a2a2a; color: #fff; }
+  code { display: block; margin-top: 1.25rem; word-break: break-all; color: #b3b3b3; }
+</style>
+</head>
+<body>
+<main>
+  <h1>This one's for you 🎶</h1>
+  <p id="line">A friend sent you a song.</p>
+  <a id="open" href="#">Open in Oxide</a>
+  <a class="other" id="youtube" href="#">Play on YouTube Music</a>
+  <a class="other" href="https://github.com/Starmarine06/oxide/releases/latest">Get Oxide</a>
+</main>
+<script>
+  var id = new URLSearchParams(location.search).get("v") || "";
+  var open = document.getElementById("open");
+  var youtube = document.getElementById("youtube");
+  if (/^[A-Za-z0-9_-]{11}$/.test(id)) {
+    open.href = "oxide://play/" + id;
+    youtube.href = "https://music.youtube.com/watch?v=" + id;
+    location.href = open.href;
+  } else {
+    document.getElementById("line").textContent = "This link is missing its song. Ask your friend to send it again.";
+    open.hidden = youtube.hidden = true;
+  }
+</script>
+</body>
+</html>
