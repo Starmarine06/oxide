@@ -23,10 +23,14 @@
   <p id="line">Someone saved you a seat in their Jam.</p>
   <a id="open" href="#">Open in Oxide</a>
   <button class="other" id="copy">Copy the Jam code</button>
-  <a class="other" href="https://github.com/Starmarine06/oxide/releases/latest">Get Oxide</a>
+  <a class="other" id="get" href="https://github.com/Starmarine06/oxide/releases/latest">Get Oxide</a>
   <code id="code"></code>
 </main>
 <script>
+  // Phones get the Android releases, newest first. Everyone else gets desktop.
+  if (/Android/i.test(navigator.userAgent)) {
+    document.getElementById("get").href = "https://github.com/Starmarine06/oxide/releases?q=android&expanded=true";
+  }
   // The code is after the #, so it never reaches the server.
   var invite = location.hash.slice(1);
   var ok = /^oxide-[A-Za-z0-9-]{1,34}\/?(\?relay=[A-Za-z0-9%._~-]+)?$/.test(invite);

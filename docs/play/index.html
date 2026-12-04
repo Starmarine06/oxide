@@ -23,9 +23,13 @@
   <p id="line">A friend sent you a song.</p>
   <a id="open" href="#">Open in Oxide</a>
   <a class="other" id="youtube" href="#">Play on YouTube Music</a>
-  <a class="other" href="https://github.com/Starmarine06/oxide/releases/latest">Get Oxide</a>
+  <a class="other" id="get" href="https://github.com/Starmarine06/oxide/releases/latest">Get Oxide</a>
 </main>
 <script>
+  // Phones get the Android releases, newest first. Everyone else gets desktop.
+  if (/Android/i.test(navigator.userAgent)) {
+    document.getElementById("get").href = "https://github.com/Starmarine06/oxide/releases?q=android&expanded=true";
+  }
   var id = new URLSearchParams(location.search).get("v") || "";
   var open = document.getElementById("open");
   var youtube = document.getElementById("youtube");
