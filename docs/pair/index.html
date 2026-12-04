@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pair your phone | Oxide</title>
+<meta name="description" content="Pair this phone with Oxide on your computer.">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #121212; color: #fff; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+  main { max-width: 22rem; padding: 2rem 1.25rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+  p { color: #b3b3b3; }
+  a, button { display: block; width: 100%; box-sizing: border-box; margin-top: .75rem; padding: .8rem; border: 0; border-radius: 999px; font: 600 1rem system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  #open { background: #d93025; color: #fff; }
+  .other { background: #2a2a2a; color: #fff; }
+  code { display: block; margin-top: 1.25rem; word-break: break-all; color: #b3b3b3; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Take it with you 📱</h1>
+  <p id="line">Pair this phone with your computer, then carry on where you left off. Only do this with your own computer.</p>
+  <a id="open" href="#">Open in Oxide</a>
+  <a class="other" id="get" href="https://github.com/Starmarine06/oxide/releases?q=android&expanded=true">Get Oxide</a>
+</main>
+<script>
+  // The key is after the #, so it never reaches the server.
+  var pair = location.hash.slice(1);
+  var open = document.getElementById("open");
+  if (/^oxide-h-[0-9a-f]{24}\.[0-9a-f]{64}(\?relay=[A-Za-z0-9%._~-]+)?$/.test(pair)) {
+    open.href = "oxide://pair/" + pair;
+  } else {
+    document.getElementById("line").textContent = "This link is incomplete. Show the code on your computer again.";
+    open.hidden = true;
+  }
+</script>
+</body>
+</html>
