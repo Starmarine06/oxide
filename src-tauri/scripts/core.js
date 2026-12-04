@@ -824,10 +824,39 @@
     return p;
   };
 
+  // YouTube Music's own Up next, through the page's queue store, so songs can
+  // be added and moved with no page load. Null until the page is ready.
+  const upNext = () => {
+    const el = document.querySelector('#queue');
+    const store = el?.queue?.store?.store;
+    const app = document.querySelector('ytmusic-app');
+    const player = document.querySelector('#movie_player');
+    if (!store || !el.dispatch || !app?.networkManager?.fetch || !player?.getVideoData) return null;
+    const q = () => store.getState().queue;
+    const idOf = (it) => (it.playlistPanelVideoRenderer
+      || it.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer)?.videoId;
+    return {
+      player,
+      ids: () => q().items.map(idOf),
+      // What plays after this song, autoplay included.
+      coming: () => q().items.slice(q().selectedItemIndex + 1).concat(q().automixItems || []).map(idOf).filter(Boolean),
+      selected: () => q().selectedItemIndex,
+      current: () => player.getVideoData()?.video_id,
+      remove: (index) => el.dispatch({ type: 'REMOVE_ITEM', payload: index }),
+      async insert(v, index) {
+        const res = await app.networkManager.fetch('music/get_queue', { queueContextParams: q().queueContextParams, videoIds: [v] });
+        const items = (res?.queueDatas || []).map((d) => d.content).filter(Boolean);
+        if (!items.length) return false;
+        el.dispatch({ type: 'ADD_ITEMS', payload: { nextQueueItemId: q().nextQueueItemId, index, items, shuffleEnabled: false, shouldAssignIds: true } });
+        return true;
+      },
+    };
+  };
+
   window.__pear = {
     invoke, on, emit, command, toast, el, svgIcon, addStyle, whenReady, watch, waitFor,
     plugin, setConfig, audio, answer, prompt, queries, popover, closePopover, range, palette,
-    sel: SEL, $, likeState, playerPage, playerPageOpen,
+    upNext, sel: SEL, $, likeState, playerPage, playerPageOpen,
     ready: () => emit('ready'),
     config: (id) => pluginConfig(id),
     get api() { return playerApi(); },

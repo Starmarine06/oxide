@@ -175,32 +175,7 @@ pear.plugin('music-together', {
     // Songs go right after the playing one, so Next and a song ending move to
     // them with no page load. This uses the page's own queue store.
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const upNext = () => {
-      const el = document.querySelector('#queue');
-      const store = el?.queue?.store?.store;
-      const app = document.querySelector('ytmusic-app');
-      const player = document.querySelector('#movie_player');
-      if (!store || !el.dispatch || !app?.networkManager?.fetch || !player?.getVideoData) return null;
-      const q = () => store.getState().queue;
-      const idOf = (it) => (it.playlistPanelVideoRenderer
-        || it.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer)?.videoId;
-      return {
-        player,
-        ids: () => q().items.map(idOf),
-        // What plays after this song, autoplay included.
-        coming: () => q().items.slice(q().selectedItemIndex + 1).concat(q().automixItems || []).map(idOf).filter(Boolean),
-        selected: () => q().selectedItemIndex,
-        current: () => player.getVideoData()?.video_id,
-        remove: (index) => el.dispatch({ type: 'REMOVE_ITEM', payload: index }),
-        async insert(v, index) {
-          const res = await app.networkManager.fetch('music/get_queue', { queueContextParams: q().queueContextParams, videoIds: [v] });
-          const items = (res?.queueDatas || []).map((d) => d.content).filter(Boolean);
-          if (!items.length) return false;
-          el.dispatch({ type: 'ADD_ITEMS', payload: { nextQueueItemId: q().nextQueueItemId, index, items, shuffleEnabled: false, shouldAssignIds: true } });
-          return true;
-        },
-      };
-    };
+    const upNext = pear.upNext;
 
     // The songs this panel put in Up next, so only those are ever taken out.
     let mirrored = [];

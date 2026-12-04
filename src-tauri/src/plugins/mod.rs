@@ -21,6 +21,7 @@ pub mod adblock;
 pub mod api_server;
 pub mod discord;
 pub mod downloader;
+pub mod handoff;
 pub mod integrations;
 pub mod lyrics;
 /// Shared with the Android app, so it lives in its own crate.
@@ -146,6 +147,7 @@ impl Registry {
             Arc::new(window_plugins::TransparentPlayer),
             Arc::new(window_plugins::Proxy),
             Arc::new(music_together::MusicTogether::default()),
+            Arc::new(handoff::ContinueHere::default()),
         ];
         plugins.extend(page::all());
         plugins.retain(|p| p.supported());
