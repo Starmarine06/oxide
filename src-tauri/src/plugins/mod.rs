@@ -23,7 +23,8 @@ pub mod discord;
 pub mod downloader;
 pub mod integrations;
 pub mod lyrics;
-pub mod jam;
+/// Shared with the Android app, so it lives in its own crate.
+pub use oxide_jam as jam;
 pub mod music_together;
 pub mod notifications;
 pub mod page;

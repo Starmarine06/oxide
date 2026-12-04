@@ -1,0 +1,10 @@
+[package]
+name = "oxide-jam"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Oxide Jam: the messages, shared queue and rules, used by the desktop and Android apps"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

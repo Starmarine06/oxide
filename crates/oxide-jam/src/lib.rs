@@ -5,8 +5,6 @@
 //! guests send requests ("add this song", "skip"), the host applies the ones
 //! the rules allow and publishes the new state.
 
-#![allow(dead_code)] // wired into the plugin in the next step
-
 use serde::{Deserialize, Serialize};
 
 /// The relay refuses messages over 4,096 bytes. Stay well under it.

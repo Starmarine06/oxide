@@ -2814,6 +2814,7 @@ dependencies = [
  "gtk",
  "log",
  "md-5",
+ "oxide-jam",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -2830,6 +2831,14 @@ dependencies = [
  "uuid 1.29.2",
  "webview2-com",
  "windows",
+]
+
+[[package]]
+name = "oxide-jam"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

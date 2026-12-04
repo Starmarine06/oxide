@@ -26,6 +26,7 @@ md-5 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+oxide-jam = { path = "../crates/oxide-jam" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "blocking"] }
 discord-rich-presence = "1.1"
 dirs = "6"
