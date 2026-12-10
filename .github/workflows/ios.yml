@@ -1,0 +1,18 @@
+name: iOS
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen generate
+      - run: cd ios && xcodebuild -project OxideSpike.xcodeproj -scheme OxideSpike -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: cd ios && mkdir Payload && cp -R build/Build/Products/Release-iphoneos/OxideSpike.app Payload/ && zip -qr OxideSpike.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OxideSpike
+          path: ios/OxideSpike.ipa
