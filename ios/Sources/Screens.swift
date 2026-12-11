@@ -223,6 +223,11 @@ struct HomeScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
+                let pool = homeSongs(model: model, page: load?.page)
+                if !pool.isEmpty {
+                    SpeedDial(songs: pool)
+                    QuickPicks(songs: Array(quickPicks(from: load?.page, fallback: pool).prefix(8)))
+                }
                 if !recent.isEmpty {
                     ShelfRow(title: "Recently Played", items: recent)
                 }
@@ -235,6 +240,14 @@ struct HomeScreen: View {
         .toolbar { AccountButton() }
         .refreshable { load?.reload() }
         .task(id: model.account.signedIn) { load = model.core.home() }
+    }
+
+    /// YouTube's own "Quick picks" shelf if the feed has one, else the first shelf of songs.
+    private func quickPicks(from page: Page?, fallback: [Song]) -> [Song] {
+        let shelves = page?.shelves ?? []
+        let named = shelves.first { $0.title.lowercased().contains("quick picks") }
+        let songs = (named ?? shelves.first { $0.items.contains { $0.song != nil } })?.items.compactMap { $0.song } ?? []
+        return songs.isEmpty ? fallback : songs
     }
 
     @ViewBuilder private var feed: some View {

@@ -594,7 +594,7 @@ private fun AodControl(
 
 /** The artwork's most vivid colour, used to tint the whole player like One UI does. */
 @Composable
-private fun rememberArtworkAccent(url: String?): Color {
+internal fun rememberArtworkAccent(url: String?): Color {
     val context = LocalContext.current
     var color by remember { mutableStateOf(Color(0xFF8AB4F8)) }
     LaunchedEffect(url) {
@@ -612,7 +612,7 @@ private fun rememberArtworkAccent(url: String?): Color {
 
 /** Current time, refreshed on the minute, in the user's 12/24 hour format. */
 @Composable
-private fun rememberClock(): Pair<String, String> {
+internal fun rememberClock(): Pair<String, String> {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -687,7 +687,7 @@ private fun CompactView(
 }
 
 @Composable
-private fun isLandscape(): Boolean =
+internal fun isLandscape(): Boolean =
     LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 @Composable
@@ -744,12 +744,12 @@ private fun NowBarPill(
     }
 }
 
-private class Progress(val position: Long, val duration: Long) {
+internal class Progress(val position: Long, val duration: Long) {
     val fraction: Float get() = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
 }
 
 @Composable
-private fun rememberProgress(connection: PlayerConnection): Progress {
+internal fun rememberProgress(connection: PlayerConnection): Progress {
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     LaunchedEffect(connection) {
@@ -1008,11 +1008,11 @@ private fun ExpandedPlayer(
     }
 }
 
-private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+internal fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 /** Where the sound is going, like One UI's "This phone" chip, and a way to switch it. */
 @Composable
-private fun OutputChip(accent: Color) {
+internal fun OutputChip(accent: Color) {
     val context = LocalContext.current
     val thisPhone = stringResource(R.string.lock_screen_player_this_phone)
     var output by remember { mutableStateOf(thisPhone) }
@@ -1057,7 +1057,7 @@ private fun currentOutputName(context: Context): String? {
  * song plays and sway gently while it is playing. Tap or drag anywhere on it to seek.
  */
 @Composable
-private fun WaveformSeekBar(connection: PlayerConnection, songId: String, accent: Color, isPlaying: Boolean) {
+internal fun WaveformSeekBar(connection: PlayerConnection, songId: String, accent: Color, isPlaying: Boolean) {
     val progress = rememberProgress(connection)
     var dragFraction by remember { mutableFloatStateOf(-1f) }
     val fraction = if (dragFraction >= 0f) dragFraction else progress.fraction
@@ -1171,7 +1171,7 @@ private fun QueuePanel(connection: PlayerConnection, accent: Color, onClose: () 
 }
 
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     icon: Int,
     description: String,
     size: Dp,
@@ -1189,7 +1189,7 @@ private fun RoundButton(
 }
 
 @Composable
-private fun ToggleButton(icon: Int, description: String, active: Boolean, accent: Color, onClick: () -> Unit) {
+internal fun ToggleButton(icon: Int, description: String, active: Boolean, accent: Color, onClick: () -> Unit) {
     RoundButton(
         icon = icon,
         description = description,
@@ -1202,7 +1202,7 @@ private fun ToggleButton(icon: Int, description: String, active: Boolean, accent
 }
 
 @Composable
-private fun ActionChip(icon: Int, label: String, active: Boolean, accent: Color, onClick: () -> Unit) {
+internal fun ActionChip(icon: Int, label: String, active: Boolean, accent: Color, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

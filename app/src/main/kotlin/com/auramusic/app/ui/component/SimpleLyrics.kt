@@ -1,6 +1,17 @@
 package com.auramusic.app.ui.component
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.alpha
+import com.auramusic.app.lyrics.LyricsEntry
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -48,8 +59,28 @@ import kotlinx.coroutines.delay
 /** How long after a swipe the list waits before it follows the song again. */
 private const val LEFT_ALONE_MS = 3_000L
 
+private class Word(val text: String, val start: Long, val end: Long)
+
+/** The words of a line with their times: real ones if the lyrics have them, else spread over the line. */
+private fun wordsOf(entry: LyricsEntry, lineEnd: Long): List<Word> {
+    entry.words?.takeIf { it.isNotEmpty() }?.let { w ->
+        return w.map { Word(it.text, (it.startTime * 1000).toLong(), (it.endTime * 1000).toLong()) }
+    }
+    val parts = entry.text.split(' ').filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return emptyList()
+    val span = (lineEnd - entry.time).coerceIn(600L, 8_000L)
+    val weights = parts.map { it.length + 1 }
+    val total = weights.sum().toFloat()
+    var at = entry.time.toFloat()
+    return parts.mapIndexed { i, p ->
+        val d = span * weights[i] / total
+        Word(p, at.toLong(), (at + d).toLong()).also { at += d }
+    }
+}
+
 /**
- * Plain lyrics: lines to the left, the one being sung bright and the rest dim.
+ * Lyrics, centred. The line being sung is larger and fills in word by word, the lines around it
+ * are smaller and fade with distance, and the list drifts along while the line is sung.
  * Tap a line to jump to it.
  */
 @Composable
@@ -68,11 +99,11 @@ fun SimpleLyrics(
 
     val text = entity?.lyrics?.trim()
     val synced = text?.startsWith("[") == true
-    val lines = remember(text) {
+    val lines: List<LyricsEntry> = remember(text) {
         when {
             text == null || text == LyricsEntity.LYRICS_NOT_FOUND -> emptyList()
-            synced -> parseLyrics(text).map { it.time to it.text }
-            else -> text.lines().map { -1L to it }
+            synced -> parseLyrics(text)
+            else -> text.lines().map { LyricsEntry(-1L, it) }
         }
     }
 
@@ -81,18 +112,20 @@ fun SimpleLyrics(
     LaunchedEffect(showLyrics, synced) {
         while (showLyrics && synced) {
             position = slider() ?: playerConnection.player.currentPosition
-            delay(200)
+            delay(40)
         }
     }
-    val current = if (synced) lines.indexOfLast { it.first <= position + offset } else -1
+    val now = position + offset
+    val current = if (synced) lines.indexOfLast { it.time <= now } else -1
 
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
             text == null -> CircularProgressIndicator(color = bright)
             lines.isEmpty() -> Text(stringResource(R.string.lyrics_not_found), fontSize = 16.sp, color = bright.copy(alpha = 0.5f))
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                // Keeps the current line a third of the way down.
-                val lead = with(LocalDensity.current) { (maxHeight / 3).roundToPx() }
+                // Keeps the current line a bit above the middle.
+                val lead = with(LocalDensity.current) { (maxHeight * 0.38f).roundToPx() }
+                val drift = with(LocalDensity.current) { 36.dp.roundToPx() }
                 // A new song starts from its first line.
                 val list = remember(lines) { LazyListState() }
                 val dragged by list.interactionSource.collectIsDraggedAsState()
@@ -105,39 +138,73 @@ fun SimpleLyrics(
                         leftAlone = false
                     }
                 }
-                LaunchedEffect(current, leftAlone, lines) {
-                    if (!leftAlone && current >= 0) list.animateScrollToItem(current, -lead)
+                // How far through the current line we are, in twentieths, so the scroll moves a
+                // little at a time as the words are sung.
+                val current0 = lines.getOrNull(current)
+                val lineEnd = lines.getOrNull(current + 1)?.time ?: ((current0?.time ?: 0L) + 4_000L)
+                val step = if (current0 == null) 0 else
+                    (((now - current0.time).toFloat() / (lineEnd - current0.time).coerceAtLeast(1L)).coerceIn(0f, 1f) * 20).toInt()
+                LaunchedEffect(current, step, leftAlone, lines) {
+                    if (!leftAlone && current >= 0) {
+                        list.animateScrollToItem(current, -lead + drift * step / 20)
+                    }
                 }
 
                 LazyColumn(
                     state = list,
-                    contentPadding = PaddingValues(top = maxHeight / 8, bottom = maxHeight / 2),
+                    contentPadding = PaddingValues(top = maxHeight / 6, bottom = maxHeight / 2),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(lines) { index, (time, line) ->
-                        val color by animateColorAsState(
-                            targetValue = when {
-                                !synced || index == current -> bright
-                                index < current -> bright.copy(alpha = 0.55f)
-                                else -> bright.copy(alpha = 0.3f)
-                            },
-                            label = "lyricColor",
+                    itemsIndexed(lines) { index, entry ->
+                        val active = !synced || index == current
+                        val distance = if (synced) kotlin.math.abs(index - current) else 0
+                        val scale by animateFloatAsState(
+                            targetValue = if (active) 1f else 0.72f,
+                            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+                            label = "lyricScale",
                         )
+                        val fade by animateFloatAsState(
+                            targetValue = when {
+                                active -> 1f
+                                distance == 1 -> 0.5f
+                                distance == 2 -> 0.35f
+                                else -> 0.22f
+                            },
+                            animationSpec = tween(400),
+                            label = "lyricFade",
+                        )
+                        val words = remember(entry, lineEnd) { if (active && synced) wordsOf(entry, lines.getOrNull(index + 1)?.time ?: (entry.time + 4_000L)) else emptyList() }
+                        val shown: AnnotatedString = if (active && synced && words.isNotEmpty()) {
+                            buildAnnotatedString {
+                                words.forEachIndexed { i, w ->
+                                    val fill = ((now - w.start).toFloat() / (w.end - w.start).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                    withStyle(SpanStyle(color = lerp(bright.copy(alpha = 0.38f), bright, fill))) { append(w.text) }
+                                    if (i < words.lastIndex) append(" ")
+                                }
+                            }
+                        } else {
+                            AnnotatedString(entry.text.ifBlank { if (synced) "♪" else "" })
+                        }
                         Text(
-                            text = line.ifBlank { if (synced) "♪" else "" },
-                            color = color,
-                            fontSize = if (synced) 21.sp else 17.sp,
-                            lineHeight = if (synced) 27.sp else 24.sp,
+                            text = shown,
+                            color = bright,
+                            fontSize = if (synced) 30.sp else 18.sp,
+                            lineHeight = if (synced) 38.sp else 25.sp,
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Start,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = fade
+                                }
                                 .clickable(
-                                    enabled = tapToSeek && time >= 0,
+                                    enabled = tapToSeek && entry.time >= 0,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
-                                ) { playerConnection.seekTo((time - offset).coerceAtLeast(0)) }
-                                .padding(horizontal = 24.dp, vertical = 6.dp),
+                                ) { playerConnection.seekTo((entry.time - offset).coerceAtLeast(0)) }
+                                .padding(horizontal = 24.dp, vertical = 10.dp),
                         )
                     }
                 }

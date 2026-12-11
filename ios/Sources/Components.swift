@@ -76,6 +76,7 @@ struct SongActions: View {
     var remove: (() -> Void)?
 
     var body: some View {
+        Button { model.playback.start(song: song) } label: { Label("Start Radio", systemImage: "dot.radiowaves.left.and.right") }
         Button { model.playback.playNext(song: song) } label: { Label("Play Next", systemImage: "text.insert") }
         Button { model.playback.addToQueue(song: song) } label: { Label("Add to Queue", systemImage: "text.append") }
         let liked = model.library.isLiked(song: song)

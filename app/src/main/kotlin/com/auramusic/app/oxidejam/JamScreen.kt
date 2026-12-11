@@ -54,6 +54,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.horizontalScroll
 import androidx.navigation.NavController
 import com.auramusic.app.LocalPlayerAwareWindowInsets
 import com.auramusic.app.R
@@ -122,29 +129,69 @@ private fun ConfirmJoin(link: String) {
     )
 }
 
+
+/** A rounded panel, the same shape the home screen's cards use. */
+@Composable
+private fun JamCard(
+    modifier: Modifier = Modifier,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(tint)
+            .padding(18.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun CardTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+}
+
 @Composable
 private fun Lobby() {
     var code by rememberSaveable { mutableStateOf("") }
-    Button(onClick = { JamController.host() }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.jam_start))
+    JamCard(tint = MaterialTheme.colorScheme.primaryContainer) {
+        Icon(
+            painterResource(R.drawable.group),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(36.dp),
+        )
+        Text(
+            stringResource(R.string.jam_title),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Button(onClick = { JamController.host() }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.jam_start))
+        }
     }
-    HorizontalDivider()
-    OutlinedTextField(
-        value = code,
-        onValueChange = { code = it },
-        label = { Text(stringResource(R.string.jam_code_label)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedButton(
-        onClick = { JamController.join(code.trim()) },
-        enabled = code.isNotBlank(),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(stringResource(R.string.jam_join))
+    JamCard {
+        CardTitle(stringResource(R.string.jam_join))
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it },
+            label = { Text(stringResource(R.string.jam_code_label)) },
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FilledTonalButton(
+            onClick = { JamController.join(code.trim()) },
+            enabled = code.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.jam_join))
+        }
     }
-    HorizontalDivider()
-    PairedComputer()
+    JamCard { PairedComputer() }
 }
 
 @Composable
@@ -152,57 +199,82 @@ private fun Room(jam: JamState) {
     val context = LocalContext.current
     val copied = stringResource(R.string.jam_copied)
 
-    Text(
-        if (jam.host) stringResource(R.string.jam_you_host) else stringResource(R.string.jam_you_guest, jam.name),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    if (jam.connecting) Text(stringResource(R.string.jam_connecting), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(jam.code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Jam code", jam.code))
-            Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-        }) { Text(stringResource(R.string.jam_copy_code)) }
-        OutlinedButton(onClick = {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.jam_invite_text, webInvite(jam.link), jam.code))
-            context.startActivity(Intent.createChooser(send, null))
-        }) { Text(stringResource(R.string.jam_share)) }
-    }
-
-    if (jam.link.isNotEmpty()) {
-        var showCode by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { showCode = !showCode }) {
-            Text(stringResource(if (showCode) R.string.jam_hide_qr else R.string.jam_show_qr))
+    JamCard(tint = MaterialTheme.colorScheme.primaryContainer) {
+        Text(
+            if (jam.host) stringResource(R.string.jam_you_host) else stringResource(R.string.jam_you_guest, jam.name),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        if (jam.connecting) Text(stringResource(R.string.jam_connecting), color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+        Text(
+            jam.code,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Jam code", jam.code))
+                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+            }) { Text(stringResource(R.string.jam_copy_code)) }
+            FilledTonalButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.jam_invite_text, webInvite(jam.link), jam.code))
+                context.startActivity(Intent.createChooser(send, null))
+            }) { Text(stringResource(R.string.jam_share)) }
         }
-        // The app link itself: any camera can open it with Oxide installed.
-        AnimatedVisibility(visible = showCode) { QrCode(jam.link) }
+        if (jam.link.isNotEmpty()) {
+            var showCode by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { showCode = !showCode }) {
+                Text(stringResource(if (showCode) R.string.jam_hide_qr else R.string.jam_show_qr))
+            }
+            // The app link itself: any camera can open it with Oxide installed.
+            AnimatedVisibility(visible = showCode) { QrCode(jam.link) }
+        }
     }
 
     if (jam.members.isNotEmpty()) {
-        HorizontalDivider()
-        Text(stringResource(R.string.jam_people), style = MaterialTheme.typography.titleSmall)
-        Text(jam.members.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        JamCard {
+            CardTitle(stringResource(R.string.jam_people))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                jam.members.forEach { name ->
+                    Text(
+                        name,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
     }
 
     if (jam.queue.isNotEmpty()) {
-        HorizontalDivider()
-        Text(stringResource(R.string.jam_queue), style = MaterialTheme.typography.titleSmall)
-        jam.queue.forEachIndexed { index, track -> QueueRow(jam, index, track) }
+        JamCard {
+            CardTitle(stringResource(R.string.jam_queue))
+            jam.queue.forEachIndexed { index, track -> QueueRow(jam, index, track) }
+        }
     }
 
     if (jam.host) {
-        HorizontalDivider()
-        Toggle(stringResource(R.string.jam_everyone_controls), jam.everyoneControls) {
-            JamController.setRules(it, jam.guestsAdd)
-        }
-        Toggle(stringResource(R.string.jam_guests_add), jam.guestsAdd) {
-            JamController.setRules(jam.everyoneControls, it)
+        JamCard {
+            Toggle(stringResource(R.string.jam_everyone_controls), jam.everyoneControls) {
+                JamController.setRules(it, jam.guestsAdd)
+            }
+            Toggle(stringResource(R.string.jam_guests_add), jam.guestsAdd) {
+                JamController.setRules(jam.everyoneControls, it)
+            }
         }
     }
 
-    OutlinedButton(onClick = { JamController.leave() }, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(
+        onClick = { JamController.leave() },
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Text(stringResource(R.string.jam_leave))
     }
 }
