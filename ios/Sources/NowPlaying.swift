@@ -66,6 +66,7 @@ struct NowPlaying: View {
     @EnvironmentObject var look: Look
     @State private var pane = Pane.art
     @Namespace private var space
+    @State private var showJam = false
 
     var body: some View {
         ZStack {
@@ -83,6 +84,13 @@ struct NowPlaying: View {
         }
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
+        .sheet(isPresented: $showJam) {
+            NavigationStack {
+                JamScreen(padded: false)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showJam = false } } }
+            }
+            .environmentObject(model).environmentObject(look).tint(look.accent)
+        }
         .onAppear {
             #if targetEnvironment(simulator)
             let wanted = UserDefaults.standard.string(forKey: "screen")
@@ -227,6 +235,14 @@ struct NowPlaying: View {
     private var bottom: some View {
         HStack {
             toggle("quote.bubble", .lyrics, "Lyrics")
+            Spacer()
+            Button { showJam = true } label: {
+                Image(systemName: "person.2.wave.2").font(.title3)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(.white.opacity(model.together.jam.active ? 0.25 : 0)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Oxide Jam")
             Spacer()
             RoutePicker().frame(width: 36, height: 36)
             Spacer()

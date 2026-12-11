@@ -64,6 +64,8 @@ private struct LinkField: View {
 
 struct JamScreen: View {
     @EnvironmentObject var model: Model
+    /// False inside a sheet, where Oxide's own bars are not underneath.
+    var padded = true
 
     var body: some View {
         List {
@@ -78,8 +80,9 @@ struct JamScreen: View {
                 Section("Join one") { LinkField(prompt: "Invite link or code", action: "Join") }
             }
         }
-        .barInset()
+        .modifier(OptionalInset(on: padded))
         .navigationTitle("Oxide Jam")
+        .navigationBarTitleDisplayMode(padded ? .large : .inline)
     }
 
     @ViewBuilder private var active: some View {
@@ -91,6 +94,9 @@ struct JamScreen: View {
             Button {
                 present(UIActivityViewController(activityItems: [model.together.invite], applicationActivities: nil))
             } label: { Label("Invite", systemImage: "square.and.arrow.up") }
+            if let song = model.playback.current {
+                Button { model.together.add(song: song) } label: { Label("Add Current Song", systemImage: "plus") }
+            }
             Button(jam.host ? "End Jam" : "Leave", role: .destructive) { model.together.leave() }
         }
         if jam.host { rules }
@@ -131,6 +137,14 @@ struct JamScreen: View {
                     .accessibilityLabel("Remove")
             }
         }
+    }
+}
+
+private struct OptionalInset: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.barInset() } else { content }
     }
 }
 
