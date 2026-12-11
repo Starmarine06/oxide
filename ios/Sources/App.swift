@@ -45,7 +45,8 @@ struct ContentView: View {
     private func play(_ song: Song) async {
         status = "Loading \(song.title)"
         do {
-            try player.play(try await YouTube.stream(song.id), title: song.title)
+            let stream = try await YouTube.stream(song.id)
+            try player.play(stream.url, userAgent: stream.userAgent, title: song.title)
             status = song.title
         } catch {
             status = error.localizedDescription

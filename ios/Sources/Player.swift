@@ -17,11 +17,11 @@ final class Player: ObservableObject {
         }
     }
 
-    func play(_ url: URL, title: String) throws {
+    func play(_ url: URL, userAgent: String, title: String) throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback)
         try session.setActive(true)
-        let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": YouTube.userAgent]])
+        let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": userAgent]])
         player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
         player.play()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: title]

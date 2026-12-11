@@ -20,17 +20,34 @@ enum YouTube {
         "hl": "en", "gl": "US",
     ]
 
+    private static let iPadOS: [String: Any] = [
+        "clientName": "IOS", "clientVersion": "21.03.3",
+        "osName": "iPadOS", "osVersion": "17.7.10.21H450",
+        "deviceMake": "Apple", "deviceModel": "iPad7,6",
+        "hl": "en", "gl": "US",
+    ]
+
+    private static let iPadUserAgent = "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)"
+
+    /// YouTube answers "Sign in to confirm you're not a bot" to player requests without one.
+    @MainActor private static var visitorData: String?
+
     private static let webRemix: [String: Any] = [
         "clientName": "WEB_REMIX", "clientVersion": "1.20260315.01.00",
         "hl": "en", "gl": "US",
     ]
 
-    private static func post(_ endpoint: String, client: [String: Any], _ extra: [String: Any]) async throws -> [String: Any] {
+    private static func post(_ endpoint: String, client: [String: Any], agent: String = userAgent, _ extra: [String: Any]) async throws -> [String: Any] {
         var request = URLRequest(url: URL(string: "https://music.youtube.com/youtubei/v1/\(endpoint)?prettyPrint=false")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(agent, forHTTPHeaderField: "User-Agent")
         request.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
+        var client = client
+        if let visitor = await visitorData {
+            client["visitorData"] = visitor
+            request.setValue(visitor, forHTTPHeaderField: "X-Goog-Visitor-Id")
+        }
         var body = extra
         body["context"] = ["client": client]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -38,7 +55,14 @@ enum YouTube {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Failure(errorDescription: "Unreadable response")
         }
+        if let visitor = (json["responseContext"] as? [String: Any])?["visitorData"] as? String {
+            await remember(visitor)
+        }
         return json
+    }
+
+    @MainActor private static func remember(_ visitor: String) {
+        if visitorData == nil { visitorData = visitor }
     }
 
     static func search(_ query: String) async throws -> [Song] {
@@ -58,17 +82,29 @@ enum YouTube {
         return songs
     }
 
-    /// Direct AAC link (itag 140). AVPlayer cannot play the Opus/WebM formats.
-    static func stream(_ videoId: String) async throws -> URL {
-        let json = try await post("player", client: visionOS, ["videoId": videoId])
-        let formats = (json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]] ?? []
-        guard let link = formats.first(where: { $0["itag"] as? Int == 140 })?["url"] as? String,
-              let url = URL(string: link)
-        else {
-            let reason = (json["playabilityStatus"] as? [String: Any])?["reason"] as? String
-            throw Failure(errorDescription: reason ?? "No audio link")
+    /// Direct AAC link (itag 140) and the User-Agent it must be fetched with.
+    /// AVPlayer cannot play the Opus/WebM formats.
+    static func stream(_ videoId: String) async throws -> (url: URL, userAgent: String) {
+        var reason: String?
+        for (client, agent) in [(visionOS, userAgent), (iPadOS, iPadUserAgent)] {
+            let json = try await post("player", client: client, agent: agent, ["videoId": videoId])
+            let formats = (json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]] ?? []
+            if let link = formats.first(where: { $0["itag"] as? Int == 140 })?["url"] as? String,
+               let url = URL(string: link), await playable(url, agent: agent) {
+                return (url, agent)
+            }
+            reason = (json["playabilityStatus"] as? [String: Any])?["reason"] as? String ?? reason
         }
-        return url
+        throw Failure(errorDescription: reason ?? "No audio link")
+    }
+
+    /// Some clients return links that answer 403.
+    private static func playable(_ url: URL, agent: String) async -> Bool {
+        var request = URLRequest(url: url)
+        request.setValue(agent, forHTTPHeaderField: "User-Agent")
+        request.setValue("bytes=0-1", forHTTPHeaderField: "Range")
+        let response = try? await URLSession.shared.data(for: request).1
+        return (response as? HTTPURLResponse)?.statusCode == 206
     }
 
     private static func walk(_ value: Any, _ visit: ([String: Any]) -> Void) {
