@@ -28,12 +28,16 @@ shot() {
     xcrun simctl terminate "$device" "$id" 2>/dev/null || true
     xcrun simctl launch "$device" "$id" -theme 2 "$@" >/dev/null
     sleep 12
-    if ! xcrun simctl spawn "$device" launchctl list | grep -q "$id"; then
+    xcrun simctl io "$device" screenshot "shots/$name.png" >/dev/null
+    # A simulator app is an ordinary process on the Mac.
+    if ! pgrep -f 'Oxide.app/Oxide' >/dev/null; then
         echo "Oxide stopped on the $name screen"
-        cat ~/Library/Logs/DiagnosticReports/Oxide*.ips 2>/dev/null | head -150
+        cp ~/Library/Logs/DiagnosticReports/Oxide* shots/ 2>/dev/null || true
+        xcrun simctl spawn "$device" log show --last 2m --predicate 'process == "Oxide"' > shots/log.txt 2>&1 || true
+        grep -iE 'exception|fatal|terminat|crash' shots/log.txt | tail -40 || true
+        head -c 6000 shots/Oxide*.ips 2>/dev/null || true
         exit 1
     fi
-    xcrun simctl io "$device" screenshot "shots/$name.png" >/dev/null
 }
 shot home -screen home
 shot library -screen library
