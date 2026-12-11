@@ -57,6 +57,8 @@ import androidx.media3.common.Player
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.auramusic.app.R
+import com.auramusic.app.constants.ShowLyricsKey
+import com.auramusic.app.utils.rememberPreference
 import com.auramusic.app.extensions.toggleRepeatMode
 import com.auramusic.app.lockscreen.ActionChip
 import com.auramusic.app.lockscreen.OutputChip
@@ -106,7 +108,7 @@ fun LockStylePlayerBody(
     val artist = metadata.artists.joinToString { it.name }
     val artwork = metadata.thumbnailUrl?.toHighQualityThumbnail()
     val landscape = isLandscape()
-    var showLyrics by rememberSaveable { mutableStateOf(false) }
+    var showLyrics by rememberPreference(ShowLyricsKey, false)
     val lyrics by connection.currentLyrics.collectAsState(initial = null)
     val lyricsText = remember(lyrics) { lyrics?.lyrics?.trim() }
     val lyricsOn = showLyrics
