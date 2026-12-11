@@ -1,0 +1,50 @@
+#!/bin/bash
+# Installs the simulator build, checks that it stays up and takes a picture of each screen.
+set -euo pipefail
+app=build/Build/Products/Release-iphonesimulator/Oxide.app
+id=dev.oxide.spike
+device=$(xcrun simctl list devices available | grep -E 'iPhone 1[67]' | head -1 | grep -oE '[0-9A-F-]{36}')
+xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" "$app"
+data=$(xcrun simctl get_app_container "$device" "$id" data)
+mkdir -p "$data/Documents" shots
+python3 - "$data/Documents/library.json" <<'PY'
+import json, sys
+songs = [
+    {"id": i, "title": t, "artist": a, "artwork": f"https://i.ytimg.com/vi/{i}/maxresdefault.jpg", "duration": d}
+    for i, t, a, d in [
+        ("dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley", 213),
+        ("9bZkp7q19f0", "Gangnam Style", "PSY", 252),
+        ("kJQP7kiw5Fk", "Despacito", "Luis Fonsi", 282),
+        ("fJ9rUzIMcZQ", "Bohemian Rhapsody", "Queen", 355),
+    ]
+]
+json.dump({"liked": songs[:2], "history": songs, "queue": songs, "index": 0}, open(sys.argv[1], "w"))
+PY
+shot() {
+    name=$1
+    shift
+    xcrun simctl terminate "$device" "$id" 2>/dev/null || true
+    xcrun simctl launch "$device" "$id" -theme 2 "$@" >/dev/null
+    sleep 12
+    if ! xcrun simctl spawn "$device" launchctl list | grep -q "$id"; then
+        echo "Oxide stopped on the $name screen"
+        cat ~/Library/Logs/DiagnosticReports/Oxide*.ips 2>/dev/null | head -150
+        exit 1
+    fi
+    xcrun simctl io "$device" screenshot "shots/$name.png" >/dev/null
+}
+shot home -screen home
+shot library -screen library
+shot search -screen search
+shot jam -screen jam
+shot settings -screen settings
+shot appearance -screen appearance
+shot player -screen player
+shot lyrics -screen lyrics
+shot queue -screen queue
+shot home-liquid -screen home -look glossy -shine liquid
+shot home-lacquer -screen home -look glossy -shine lacquer
+shot player-lacquer -screen player -look glossy -shine lacquer
+shot home-matte -screen home -look matte

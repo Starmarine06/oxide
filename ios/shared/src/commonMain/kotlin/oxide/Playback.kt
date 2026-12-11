@@ -1,8 +1,5 @@
 package oxide
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,38 +30,41 @@ interface AudioListener {
     fun onInterrupted()
 }
 
-enum class Repeat { OFF, ALL, ONE }
+internal enum class Repeat { OFF, ALL, ONE }
 
 /** The queue and what the screens show about it. Use from the main thread. */
-class Playback(
+class Playback internal constructor(
     private val youtube: YouTube,
     private val audio: AudioPlayer,
     private val device: Device,
     private val library: Library,
     private val scope: CoroutineScope,
 ) : AudioListener {
-    var queue by mutableStateOf(library.data.queue)
+    var queue by observed(library.data.queue)
         private set
-    var index by mutableStateOf(library.data.index)
+    var index by observed(library.data.index)
         private set
-    var position by mutableStateOf(0.0)
+    /** Not announced: the screens read it on a timer. */
+    var position = 0.0
         private set
-    var duration by mutableStateOf(0.0)
+    var duration = 0.0
         private set
-    var playing by mutableStateOf(false)
+    var playing by observed(false)
         private set
-    var loading by mutableStateOf(false)
+    var loading by observed(false)
         private set
-    var message by mutableStateOf<String?>(null)
+    var message by observed<String?>(null)
         private set
-    var repeat by mutableStateOf(Repeat.OFF)
-    var sleepMinutes by mutableStateOf(0)
+    private var repeatMode by observed(Repeat.OFF)
+    val repeating: Boolean get() = repeatMode != Repeat.OFF
+    val repeatingOne: Boolean get() = repeatMode == Repeat.ONE
+    var sleepMinutes by observed(0)
         private set
-    var downloading by mutableStateOf(emptySet<String>())
+    var downloading by observed(emptySet<String>())
         private set
 
     /** Takes the song when this phone is a guest in a Jam. */
-    var guestAdd: ((Song) -> Boolean)? = null
+    internal var guestAdd: ((Song) -> Boolean)? = null
 
     /** The current song followed the last one without anyone asking. */
     var advancedByItself = false
@@ -108,6 +108,30 @@ class Playback(
     }
 
     fun shuffleAll(songs: List<Song>) = playAll(songs.shuffled())
+
+    fun cycleRepeat() {
+        repeatMode = Repeat.entries[(repeatMode.ordinal + 1) % Repeat.entries.size]
+    }
+
+    fun isCurrent(song: Song) = current?.id == song.id
+
+    fun isDownloading(song: Song) = song.id in downloading
+
+    /** Moves a queued song so that it ends up at [to]. */
+    fun move(from: Int, to: Int) {
+        if (from !in queue.indices || to !in queue.indices || from == to) return
+        val next = queue.toMutableList()
+        next.add(to, next.removeAt(from))
+        // The current song keeps playing wherever it lands.
+        index = when {
+            from == index -> to
+            from < index && to >= index -> index - 1
+            from > index && to <= index -> index + 1
+            else -> index
+        }
+        queue = next
+        remember()
+    }
 
     /** Shuffles what comes after the current song. */
     fun shuffleUpcoming() {
@@ -250,13 +274,13 @@ class Playback(
         }
     }
 
-    fun deleteDownload(id: String) {
-        device.deleteDownload(id)
-        library.update { copy(downloads = downloads.filter { it.id != id }) }
+    fun deleteDownload(song: Song) {
+        device.deleteDownload(song.id)
+        library.update { copy(downloads = downloads.filter { it.id != song.id }) }
     }
 
     override fun onNext() {
-        if (index + 1 < queue.size) select(index + 1) else if (repeat == Repeat.ALL) select(0)
+        if (index + 1 < queue.size) select(index + 1) else if (repeatMode == Repeat.ALL) select(0)
     }
 
     /** Restarts the song unless it has only just begun. */
@@ -265,7 +289,7 @@ class Playback(
     }
 
     override fun onEnded() {
-        if (repeat == Repeat.ONE) select(index) else onNext()
+        if (repeatMode == Repeat.ONE) select(index) else onNext()
         advancedByItself = true
     }
 

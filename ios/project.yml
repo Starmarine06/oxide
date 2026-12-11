@@ -6,18 +6,15 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [Sources]
+    sources: [Sources, Assets.xcassets]
     dependencies:
-      # Built by Gradle before xcodegen runs; static, so nothing to embed.
-      - framework: shared/build/bin/iosArm64/releaseFramework/Shared.framework
-        embed: false
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Oxide
-        # Compose Multiplatform refuses to start without this.
+        # Lets the screens run at 120 Hz.
         CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [audio]
         CFBundleURLTypes:
@@ -27,11 +24,15 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Kept from the test app, so this installs over it.
         PRODUCT_BUNDLE_IDENTIFIER: dev.oxide.spike
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_OBJC_BRIDGING_HEADER: Sources/OxideJam.h
-        # The Jam, built by cargo before xcodebuild runs.
-        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../oxide-jam-android/target/aarch64-apple-ios/release
-        OTHER_LDFLAGS: -loxide_jam_android
+        # The shared code (Gradle) and the Jam (cargo) are built before xcodebuild runs.
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/shared/build/bin/iosArm64/releaseFramework
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/shared/build/bin/iosSimulatorArm64/releaseFramework
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/../oxide-jam-android/target/aarch64-apple-ios/release
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/../oxide-jam-android/target/aarch64-apple-ios-sim/release
+        OTHER_LDFLAGS: -framework Shared -loxide_jam_android

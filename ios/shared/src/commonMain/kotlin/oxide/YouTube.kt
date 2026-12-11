@@ -20,7 +20,12 @@ data class Song(
     val artwork: String?,
     /** Seconds; 0 until the song has been resolved once. */
     val duration: Double = 0.0,
-)
+) {
+    val link: String get() = "https://music.youtube.com/watch?v=$id"
+
+    /** [id] under a name Swift can use. */
+    val key: String get() = id
+}
 
 /** Something on a page: a [song], or a collection opened with [browseId]. */
 data class Item(
@@ -36,17 +41,17 @@ data class Shelf(val title: String, val items: List<Item>, val grid: Boolean = f
 
 data class Page(val title: String, val subtitle: String, val artwork: String?, val shelves: List<Shelf>)
 
-enum class Filter(val label: String, val params: String) {
+internal enum class Filter(val label: String, val params: String) {
     SONGS("Songs", "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"),
     ALBUMS("Albums", "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"),
     ARTISTS("Artists", "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"),
     PLAYLISTS("Playlists", "EgeKAQQoAEABaggQABADEAQQCg%3D%3D"),
 }
 
-data class Stream(val url: String, val userAgent: String)
+internal data class Stream(val url: String, val userAgent: String)
 
 /** Client values mirror innertube/.../models/YouTubeClient.kt */
-class YouTube(private val http: HttpClient = HttpClient(), private val region: String = "US") {
+internal class YouTube(private val http: HttpClient = HttpClient(), private val region: String = "US") {
     private class Client(val userAgent: String, val fields: Map<String, String>)
 
     /** YouTube answers "Sign in to confirm you're not a bot" to player requests without one. */

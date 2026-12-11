@@ -1,22 +1,19 @@
-import Shared
 import SwiftUI
 
 @main
 struct OxideApp: App {
+    @StateObject private var model = Model()
+    @StateObject private var look = Look()
+
     var body: some Scene {
         WindowGroup {
-            SharedScreen()
-                .ignoresSafeArea()
-                .onOpenURL { MainKt.openLink(url: $0.absoluteString) }
+            RootView()
+                .environmentObject(model)
+                .environmentObject(look)
+                .onOpenURL { url in
+                    // At a cold start the window is not up yet.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { model.ask(url.absoluteString) }
+                }
         }
     }
-}
-
-/// The screens are written in Kotlin (ios/shared); this hosts them.
-private struct SharedScreen: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UIViewController {
-        MainKt.mainViewController(audio: Player(), device: PhoneDevice(), jam: RustJam())
-    }
-
-    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }

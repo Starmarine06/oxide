@@ -1,22 +1,19 @@
 package oxide
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** The YouTube Music account, when there is one. */
-class Account(
+class Account internal constructor(
     private val youtube: YouTube,
     private val device: Device,
     private val library: Library,
     private val scope: CoroutineScope,
 ) {
-    var signedIn by mutableStateOf(false)
+    var signedIn by observed(false)
         private set
-    var playlists by mutableStateOf(emptyList<Item>())
+    var playlists by observed(emptyList<Item>())
         private set
 
     init {
@@ -43,7 +40,7 @@ class Account(
     /** Likes on the phone, and on the account too when signed in. */
     fun toggleLike(song: Song) {
         library.toggleLike(song)
-        val liked = library.isLiked(song.id)
+        val liked = library.isLiked(song)
         if (signedIn) quietly { youtube.like(song.id, liked) }
     }
 

@@ -1,8 +1,5 @@
 package oxide
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlin.math.abs
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
@@ -45,14 +42,11 @@ data class ContinueOffer(val from: String, val title: String)
 
 data class OtherDevice(val id: String, val name: String)
 
-/** A link someone opened, waiting for the user to say yes. */
-var openedLink by mutableStateOf<String?>(null)
-
 private const val JAM_PAGE = "https://starmarine06.github.io/oxide/jam/#"
 private const val PAIR_PAGE = "https://starmarine06.github.io/oxide/pair/#"
 
 /** The app's own form of an invite, whether the web page's address or the link itself. */
-fun appLink(text: String): String? {
+internal fun appLink(text: String): String? {
     val link = text.trim()
     val own = when {
         link.startsWith(JAM_PAGE) -> "oxide://join/" + link.removePrefix(JAM_PAGE)
@@ -63,13 +57,13 @@ fun appLink(text: String): String? {
     return own.takeIf { it.startsWith("oxide://join/") || it.startsWith("oxide://pair/") }
 }
 
-fun webInvite(link: String) = JAM_PAGE + link.removePrefix("oxide://join/")
+internal fun webInvite(link: String) = JAM_PAGE + link.removePrefix("oxide://join/")
 
 private const val ACCOUNT_PLAYLIST = "Oxide sync (keep private)"
 private const val UPCOMING = 20
 
 /** Oxide Jam and "continue on another device": connects the Rust library to the player. */
-class Together(
+class Together internal constructor(
     private val bridge: JamBridge,
     private val playback: Playback,
     private val youtube: YouTube,
@@ -77,15 +71,43 @@ class Together(
     private val account: Account,
     private val scope: CoroutineScope,
 ) : JamListener {
-    var jam by mutableStateOf(JamState())
+    var jam by observed(JamState())
         private set
-    var paired by mutableStateOf(false)
+    var paired by observed(false)
         private set
-    var offer by mutableStateOf<ContinueOffer?>(null)
+    var offer by observed<ContinueOffer?>(null)
         private set
-    var devices by mutableStateOf(emptyList<OtherDevice>())
+    var devices by observed(emptyList<OtherDevice>())
         private set
-    var notice by mutableStateOf<String?>(null)
+    var notice by observed<String?>(null)
+
+    /** A link someone opened, waiting for the user to say yes. */
+    var openedLink by observed<String?>(null)
+        private set
+    val openedLinkPairs: Boolean get() = openedLink?.startsWith("oxide://pair/") == true
+
+    /** The web address that invites someone to this Jam. */
+    val invite: String get() = webInvite(jam.link)
+
+    /** Takes an invite or pairing link, or a Jam code. False if it is neither. */
+    fun open(text: String): Boolean {
+        openedLink = appLink(text)
+        return openedLink != null
+    }
+
+    fun acceptLink() {
+        val link = openedLink ?: return
+        openedLink = null
+        if (link.startsWith("oxide://pair/")) pair(link) else join(link)
+    }
+
+    fun declineLink() {
+        openedLink = null
+    }
+
+    fun clearNotice() {
+        notice = null
+    }
 
     private val songs = mutableMapOf<String, Song>()
 
@@ -336,8 +358,8 @@ class Together(
     }
 
     /** Moves the music to another device. It plays on here until that one starts. */
-    fun sendTo(id: String) {
-        send("pair_send") { put("to", id) }
+    fun sendTo(device: OtherDevice) {
+        send("pair_send") { put("to", device.id) }
         notice = "Moving the music"
     }
 

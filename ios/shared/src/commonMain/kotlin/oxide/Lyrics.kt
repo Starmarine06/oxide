@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
 data class Line(val time: Double, val text: String)
 
 /** Lyrics from LRCLIB, one of the Android app's providers. */
-class Lyrics(private val http: HttpClient = HttpClient()) {
+internal class Lyrics(private val http: HttpClient = HttpClient()) {
     @Serializable
     private data class Match(
         val duration: Double? = null,
