@@ -65,6 +65,7 @@ struct NowPlaying: View {
     @EnvironmentObject var model: Model
     @EnvironmentObject var look: Look
     @State private var pane = Pane.art
+    @Namespace private var space
 
     var body: some View {
         ZStack {
@@ -76,6 +77,7 @@ struct NowPlaying: View {
                     controls
                     bottom
                 }
+                .animation(.spring(response: 0.5, dampingFraction: 0.86), value: pane)
                 .padding(.horizontal, 26)
             }
         }
@@ -91,21 +93,22 @@ struct NowPlaying: View {
     }
 
     @ViewBuilder private func middle(_ song: Song) -> some View {
+        // Kept outside the switch, so that it stays put between lyrics and queue.
+        if pane != .art { compact(song) }
         switch pane {
         case .art:
             Spacer(minLength: 16)
             Artwork(url: song.artwork, radius: 14)
+                .matchedGeometryEffect(id: "art", in: space)
                 .shadow(color: .black.opacity(0.5), radius: 26, y: 16)
                 .scaleEffect(model.playback.playing || model.playback.loading ? 1 : 0.82)
                 .animation(.spring(response: 0.45, dampingFraction: 0.7), value: model.playback.playing)
             Spacer(minLength: 16)
-            titles(song)
+            titles(song).transition(.opacity)
         case .lyrics:
-            compact(song)
-            LyricsPane(song: song)
+            LyricsPane(song: song).transition(.opacity.combined(with: .offset(y: 36)))
         case .queue:
-            compact(song)
-            QueuePane()
+            QueuePane().transition(.opacity.combined(with: .offset(y: 36)))
         }
     }
 
@@ -168,7 +171,9 @@ struct NowPlaying: View {
 
     private func compact(_ song: Song) -> some View {
         HStack(spacing: 12) {
-            Artwork(url: song.artwork, radius: 8).frame(width: 58, height: 58)
+            Artwork(url: song.artwork, radius: 8)
+                .matchedGeometryEffect(id: "art", in: space)
+                .frame(width: 58, height: 58)
             VStack(alignment: .leading) {
                 Text(song.title).font(.headline).lineLimit(1)
                 Text(song.artist).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
@@ -235,7 +240,7 @@ struct NowPlaying: View {
     }
 
     private func toggle(_ icon: String, _ wanted: Pane, _ label: String) -> some View {
-        Button { withAnimation { pane = pane == wanted ? .art : wanted } } label: {
+        Button { pane = pane == wanted ? .art : wanted } label: {
             Image(systemName: icon).font(.title3)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(.white.opacity(pane == wanted ? 0.25 : 0)))
@@ -373,92 +378,151 @@ private struct LyricsList: View {
     let lines: [Line]
     let active: Int
 
+    private let spring = Animation.spring(response: 0.6, dampingFraction: 0.82)
+
     var body: some View {
         ScrollViewReader { reader in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 24) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                         text(index, line)
                     }
                 }
-                .padding(.vertical, 20)
+                // Room above and below, so that the first and last lines can reach the middle.
+                .padding(.vertical, 170)
+                .animation(spring, value: active)
             }
-            .onAppear { if active >= 0 { reader.scrollTo(active, anchor: .center) } }
+            .onAppear { if active >= 0 { reader.scrollTo(active, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
             .onChange(of: active) { line in
-                if line >= 0 { withAnimation { reader.scrollTo(line, anchor: .center) } }
+                if line >= 0 { withAnimation(.spring(response: 0.75, dampingFraction: 0.86)) {
+                    reader.scrollTo(line, anchor: UnitPoint(x: 0.5, y: 0.3))
+                } }
             }
         }
+        .mask(
+            LinearGradient(
+                stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                        .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
     }
 
+    /// The line being sung is large and bright; the rest shrink, dim and blur with distance.
     private func text(_ index: Int, _ line: Line) -> some View {
-        Text(line.text.isEmpty ? "♪" : line.text)
-            .font(line.time >= 0 ? .title.bold() : .title3)
-            .foregroundStyle(.white.opacity(index == active || line.time < 0 ? 1 : 0.35))
+        let timed = line.time >= 0
+        let current = index == active
+        let distance = Double(active >= 0 ? abs(index - active) : index + 1)
+        return Text(line.text.isEmpty ? "♪" : line.text)
+            .font(.system(size: 32, weight: .bold))
             .frame(maxWidth: .infinity, alignment: .leading)
+            .scaleEffect(timed && !current ? 0.78 : 1, anchor: .leading)
+            .opacity(!timed ? 0.9 : current ? 1 : max(0.22, 0.55 - distance * 0.08))
+            .blur(radius: timed && !current ? min(distance * 0.9, 3.5) : 0)
             .contentShape(Rectangle())
-            .onTapGesture { if line.time >= 0 { model.playback.seek(seconds: line.time) } }
+            .onTapGesture { if timed { model.playback.seek(seconds: line.time) } }
             .id(index)
+    }
+}
+
+/// A small moving bar that shows what is playing.
+private struct Bars: View {
+    let playing: Bool
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Image(systemName: "waveform").symbolEffect(.variableColor.iterative, isActive: playing)
+        } else {
+            Image(systemName: "waveform")
+        }
     }
 }
 
 private struct QueuePane: View {
     @EnvironmentObject var model: Model
 
+    private var current: Int { Int(model.playback.index) }
+
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 10) {
             HStack(spacing: 10) {
-                Text("Playing Next").font(.headline)
+                Text("Queue").font(.title3.bold())
                 Spacer()
                 chip("shuffle", false, "Shuffle what is next") { model.playback.shuffleUpcoming() }
                 chip(model.playback.repeatingOne ? "repeat.1" : "repeat", model.playback.repeating, "Repeat") {
                     model.playback.cycleRepeat()
                 }
             }
-            list
+            ScrollViewReader { reader in
+                list.onAppear { reader.scrollTo(current, anchor: .top) }
+            }
         }
     }
 
     private var list: some View {
-        List {
-            ForEach(Array(model.playback.queue.enumerated()), id: \.offset) { index, song in
-                row(index, song)
+        let queue = model.playback.queue
+        return List {
+            if current > 0 { section("History", 0..<current, queue, dim: true) }
+            if queue.indices.contains(current) { section("Now Playing", current..<(current + 1), queue, dim: false) }
+            if current + 1 < queue.count { section("Playing Next", (current + 1)..<queue.count, queue, dim: false) }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: queue.map { $0.key })
+    }
+
+    private func section(_ title: String, _ range: Range<Int>, _ queue: [Song], dim: Bool) -> some View {
+        Section {
+            ForEach(Array(range), id: \.self) { index in
+                row(index, queue[index], dim: dim)
             }
             .onDelete { offsets in
-                for index in offsets.sorted(by: >) { model.playback.remove(target: Int32(index)) }
+                for offset in offsets.sorted(by: >) { model.playback.remove(target: Int32(range.lowerBound + offset)) }
                 model.refresh()
             }
             .onMove { offsets, destination in
                 guard let from = offsets.first else { return }
-                model.playback.move(from: Int32(from), to: Int32(destination > from ? destination - 1 : destination))
+                let start = range.lowerBound
+                model.playback.move(from: Int32(start + from), to: Int32(start + (destination > from ? destination - 1 : destination)))
                 model.refresh()
             }
+        } header: {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.6)).textCase(nil)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
     }
 
-    private func row(_ index: Int, _ song: Song) -> some View {
-        Button { model.playback.select(target: Int32(index)) } label: {
+    private func row(_ index: Int, _ song: Song, dim: Bool) -> some View {
+        let now = index == current
+        return Button { model.playback.select(target: Int32(index)) } label: {
             HStack(spacing: 12) {
-                Artwork(url: song.artwork, radius: 6, shines: false).frame(width: 42, height: 42)
-                VStack(alignment: .leading) {
-                    Text(song.title).lineLimit(1)
-                    Text(song.artist).font(.footnote).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                Artwork(url: song.artwork, radius: 8, shines: false).frame(width: 50, height: 50)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.title).font(.body.weight(.semibold)).lineLimit(1)
+                    Text(song.artist).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if index == Int(model.playback.index) { Image(systemName: "waveform") }
+                if now { Bars(playing: model.playback.playing) }
             }
+            .opacity(dim ? 0.5 : 1)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .id(index)
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.white.opacity(now ? 0.14 : 0))
+                .padding(.horizontal, 0)
+        )
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 1, leading: 0, bottom: 1, trailing: 0))
     }
 
     private func chip(_ icon: String, _ on: Bool, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).frame(width: 44, height: 30)
-                .background(Capsule().fill(.white.opacity(on ? 0.35 : 0.12)))
+            Image(systemName: icon).font(.subheadline.weight(.semibold)).frame(width: 40, height: 32)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(on ? 0.35 : 0.14)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

@@ -12,6 +12,14 @@ struct Artwork: View {
     var shines = true
     @State private var image: UIImage?
 
+    init(url: String?, radius: CGFloat = 8, shines: Bool = true) {
+        self.url = url
+        self.radius = radius
+        self.shines = shines
+        // Already-seen pictures show at once, so that moving one around does not flash.
+        _image = State(initialValue: url.flatMap { pictures.object(forKey: $0 as NSString) })
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: look.radius(radius), style: .continuous)
         Color(.secondarySystemFill)
