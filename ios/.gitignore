@@ -1,0 +1,6 @@
+*.xcodeproj/
+Info.plist
+build/
+shared/.gradle/
+shared/.kotlin/
+shared/build/

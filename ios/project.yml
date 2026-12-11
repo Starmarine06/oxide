@@ -1,18 +1,27 @@
-name: OxideSpike
+name: Oxide
 options:
   bundleIdPrefix: dev.oxide
 targets:
-  OxideSpike:
+  Oxide:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources: [Sources]
+    dependencies:
+      # Built by Gradle before xcodegen runs; static, so nothing to embed.
+      - framework: shared/build/bin/iosArm64/releaseFramework/Shared.framework
+        embed: false
     info:
       path: Info.plist
       properties:
+        CFBundleDisplayName: Oxide
+        # Compose Multiplatform refuses to start without this.
+        CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
+        # Kept from the test app, so this installs over it.
         PRODUCT_BUNDLE_IDENTIFIER: dev.oxide.spike
         SWIFT_VERSION: "5.0"
