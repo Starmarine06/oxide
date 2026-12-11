@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import MediaPlayer
 import Shared
 import UIKit
@@ -80,6 +81,13 @@ final class Player: NSObject, AudioPlayer {
 
     func play() {
         player.play()
+    }
+
+    func showVideo() {
+        let screen = VideoScreen()
+        screen.player = player
+        screen.updatesNowPlayingInfoCenter = false
+        present(screen)
     }
 
     func pause() {
@@ -170,6 +178,19 @@ final class Player: NSObject, AudioPlayer {
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             self?.seek(seconds: event.positionTime)
             return .success
+        }
+    }
+}
+
+/// Detaches the player when closed, so the sound carries on.
+private final class VideoScreen: AVPlayerViewController {
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed {
+            let playing = player?.timeControlStatus != .paused
+            let current = player
+            player = nil
+            if playing { current?.play() }
         }
     }
 }

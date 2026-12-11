@@ -9,11 +9,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.rememberDynamicColorScheme
 
-class Oxide(val youtube: YouTube, val playback: Playback, val library: Library, val lyrics: Lyrics)
+class Oxide(
+    val youtube: YouTube,
+    val playback: Playback,
+    val library: Library,
+    val lyrics: Lyrics,
+    val account: Account,
+)
 
 /** A screen opened on top of a tab. */
 sealed interface Route {
-    data class Online(val browseId: String) : Route
+    data class Online(val browseId: String, val title: String = "") : Route
     data object Liked : Route
     data object History : Route
     data object Downloads : Route
@@ -39,7 +45,8 @@ fun App(app: Oxide) {
             var expanded by remember { mutableStateOf(false) }
             val open: (Route) -> Unit = { routes = routes + it }
             // Kept here so that switching tabs does not lose them.
-            val home = remember { HomeState() }
+            // Signing in or out changes what the home feed holds.
+            val home = remember(app.account.signedIn) { HomeState() }
             val search = remember { SearchState() }
 
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {

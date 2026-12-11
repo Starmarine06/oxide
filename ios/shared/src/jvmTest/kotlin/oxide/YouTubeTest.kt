@@ -20,6 +20,11 @@ class YouTubeTest {
     }
 
     @Test
+    fun video() = runBlocking {
+        println("OUT video " + youtube.video("dQw4w9WgXcQ").url.take(60))
+    }
+
+    @Test
     fun homeAndCollections() = runBlocking {
         val home = youtube.page(YouTube.HOME)
         home.shelves.forEach { println("OUT HOME ${it.title}: ${it.items.size} ${it.items.first()}") }

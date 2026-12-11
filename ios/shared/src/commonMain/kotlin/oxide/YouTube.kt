@@ -1,6 +1,9 @@
 package oxide
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.serialization.Serializable
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -28,7 +31,8 @@ data class Item(
     val browseId: String? = null,
 )
 
-data class Shelf(val title: String, val items: List<Item>)
+/** [grid] shelves are collections to list rather than a row of suggestions. */
+data class Shelf(val title: String, val items: List<Item>, val grid: Boolean = false)
 
 data class Page(val title: String, val subtitle: String, val artwork: String?, val shelves: List<Shelf>)
 
@@ -48,6 +52,40 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
     /** YouTube answers "Sign in to confirm you're not a bot" to player requests without one. */
     private var visitorData: String? = null
 
+    /** The signed-in account's cookies, and a SHA-1 to sign requests with them. */
+    var cookie: String? = null
+    var sha1: (String) -> String = { "" }
+
+    suspend fun like(videoId: String, liked: Boolean) {
+        post(if (liked) "like/like" else "like/removelike", WEB) {
+            putJsonObject("target") { put("videoId", videoId) }
+        }
+    }
+
+    suspend fun addToPlaylist(browseId: String, videoId: String) {
+        post("browse/edit_playlist", WEB) {
+            put("playlistId", browseId.removePrefix("VL"))
+            putJsonArray("actions") {
+                addJsonObject {
+                    put("action", "ACTION_ADD_VIDEO")
+                    put("addedVideoId", videoId)
+                }
+            }
+        }
+    }
+
+    /** A link with picture and sound: HLS where there is one, otherwise 360p MP4. */
+    suspend fun video(videoId: String): Stream {
+        if (visitorData == null) post("search", WEB) { put("query", "music") }
+        for (client in listOf(VISIONOS, IPADOS, VR)) {
+            val data = post("player", client) { put("videoId", videoId) }["streamingData"]
+            val url = data.path("hlsManifestUrl").string()
+                ?: data.path("formats").array().firstOrNull { it.path("itag").string() == "18" }.path("url").string()
+            if (url != null && answers(url, client.userAgent)) return Stream(url, client.userAgent)
+        }
+        error("No video for this song")
+    }
+
     suspend fun search(query: String, filter: Filter = Filter.SONGS): List<Item> {
         val json = post("search", WEB) {
             put("query", query)
@@ -65,6 +103,17 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
         val subtitle = header?.get("straplineTextOne").runs().ifEmpty { header?.get("subtitle").runs() }
         val art = artwork(header.path("thumbnail", "musicThumbnailRenderer", "thumbnail"))
         val shelves = shelves(json, title, subtitle, art).toMutableList()
+        // Long playlists continue in further requests.
+        var more = json.all("continuationItemRenderer").firstOrNull().token()
+        var rounds = 0
+        while (more != null && shelves.isNotEmpty() && rounds++ < 20) {
+            val next = post("browse", WEB) { put("continuation", more!!) }
+            val rows = next.all("musicResponsiveListItemRenderer").mapNotNull(::listItem)
+            if (rows.isEmpty()) break
+            val last = shelves.last()
+            shelves[shelves.lastIndex] = last.copy(items = last.items + rows)
+            more = next.all("continuationItemRenderer").firstOrNull().token()
+        }
         // The home feed arrives a few shelves at a time.
         if (browseId == HOME) {
             for (round in 1..3) {
@@ -83,7 +132,8 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
             } else {
                 shelf["title"].runs()
             }
-            val items = shelf["contents"].array().mapNotNull { content ->
+            val grid = kind == "gridRenderer"
+            val items = shelf[if (grid) "items" else "contents"].array().mapNotNull { content ->
                 val node = content as? JsonObject ?: return@mapNotNull null
                 (node["musicResponsiveListItemRenderer"] as? JsonObject)?.let { row ->
                     // Album rows carry neither artwork nor artist; take them from the header.
@@ -97,7 +147,7 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
                     }
                 } ?: (node["musicTwoRowItemRenderer"] as? JsonObject)?.let(::card)
             }
-            if (items.isEmpty()) null else Shelf(heading.ifEmpty { title }, items)
+            if (items.isEmpty()) null else Shelf(heading.ifEmpty { title }, items, grid)
         }
 
     private fun listItem(item: JsonObject): Item? {
@@ -165,6 +215,12 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
         error(reason ?: "No audio link")
     }
 
+    /** A playlist answers 200 whatever range is asked for. */
+    private suspend fun answers(url: String, userAgent: String) = http.get(url) {
+        header("User-Agent", userAgent)
+        header("Range", "bytes=0-1")
+    }.status.value in 200..206
+
     /** Some clients return links that answer 403. */
     private suspend fun playable(url: String, userAgent: String) = http.get(url) {
         header("User-Agent", userAgent)
@@ -189,16 +245,31 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
                 }
             }
         }
+        // Only the web client takes a sign-in; the streaming clients are anonymous.
+        val account = cookie?.takeIf { client === WEB }
         val text = http.post("https://music.youtube.com/youtubei/v1/$endpoint?prettyPrint=false$query") {
             header("Content-Type", "application/json")
             header("User-Agent", client.userAgent)
             header("Origin", "https://music.youtube.com")
             visitor?.let { header("X-Goog-Visitor-Id", it) }
+            account?.let { signIn(it) }
             setBody(body.toString())
         }.bodyAsText()
         val json = Json.parseToJsonElement(text).jsonObject
         if (visitorData == null) visitorData = json.path("responseContext", "visitorData").string()
         return json
+    }
+
+    @OptIn(ExperimentalTime::class)
+    private fun HttpRequestBuilder.signIn(cookies: String) {
+        val key = cookies.split(";").map { it.trim() }
+            .firstOrNull { it.startsWith("SAPISID=") }?.substringAfter('=') ?: return
+        val origin = "https://music.youtube.com"
+        val time = Clock.System.now().epochSeconds
+        header("Cookie", cookies)
+        header("X-Origin", origin)
+        header("X-Goog-AuthUser", "0")
+        header("Authorization", "SAPISIDHASH ${time}_${sha1("$time $key $origin")}")
     }
 
     private fun artwork(thumbnail: JsonElement?): String? =
@@ -216,6 +287,14 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
                 "clientName" to "VISIONOS", "clientVersion" to "0.1",
                 "osName" to "visionOS", "osVersion" to "1.3.21O771",
                 "deviceMake" to "Apple", "deviceModel" to "RealityDevice14,1",
+            ),
+        )
+        private val VR = Client(
+            "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            mapOf(
+                "clientName" to "ANDROID_VR", "clientVersion" to "1.65.10",
+                "osName" to "Android", "osVersion" to "12L",
+                "deviceMake" to "Oculus", "deviceModel" to "Quest 3", "androidSdkVersion" to "32",
             ),
         )
         private val IPADOS = Client(
@@ -238,7 +317,10 @@ private fun JsonElement?.array(): List<JsonElement> = (this as? JsonArray).orEmp
 
 private fun JsonElement?.runs(): String = path("runs").array().joinToString("") { it.path("text").string().orEmpty() }
 
-private val SHELVES = setOf("musicCarouselShelfRenderer", "musicShelfRenderer", "musicPlaylistShelfRenderer")
+private fun JsonElement?.token(): String? =
+    path("continuationEndpoint", "continuationCommand", "token").string()
+
+private val SHELVES = setOf("gridRenderer", "musicCarouselShelfRenderer", "musicShelfRenderer", "musicPlaylistShelfRenderer")
 
 private fun JsonElement.shelfRenderers(): List<Pair<String, JsonObject>> = when (this) {
     is JsonObject -> entries.flatMap { (name, value) ->

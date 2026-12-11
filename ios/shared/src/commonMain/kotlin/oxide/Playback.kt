@@ -19,6 +19,8 @@ interface AudioPlayer {
     fun pause()
     fun stop()
     fun seek(seconds: Double)
+    /** Shows the picture of what is loaded, full screen. */
+    fun showVideo()
 }
 
 interface AudioListener {
@@ -143,6 +145,25 @@ class Playback(
                     audio.load(stream.url, stream.userAgent, song.title, song.artist, song.artwork, seconds)
                     library.played(known)
                 }
+            }
+            loading = false
+        }
+    }
+
+    /** Switches the current song to its video, from the same point. */
+    fun watch() {
+        val song = current ?: return
+        val from = position
+        loading = true
+        loaded = true
+        message = null
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            attempt {
+                val stream = youtube.video(song.id)
+                audio.load(stream.url, stream.userAgent, song.title, song.artist, song.artwork, song.duration)
+                audio.seek(from)
+                audio.showVideo()
             }
             loading = false
         }

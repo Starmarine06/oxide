@@ -3,6 +3,8 @@ package oxide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -52,7 +54,7 @@ fun SongRow(
         Box {
             Control(Icons.Rounded.MoreVert, "More") { menu = true }
             DropdownMenu(menu, { menu = false }) {
-                item(if (app.library.isLiked(song.id)) "Unlike" else "Like") { app.library.toggleLike(song) }
+                item(if (app.library.isLiked(song.id)) "Unlike" else "Like") { app.account.toggleLike(song) }
                 item("Play next") { app.playback.playNext(song) }
                 item("Add to queue") { app.playback.addToQueue(song) }
                 item("Add to playlist") { picking = true }
@@ -71,16 +73,26 @@ fun SongRow(
 @Composable
 private fun PlaylistPicker(app: Oxide, song: Song, onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { app.account.loadPlaylists() }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Add to playlist") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 app.library.data.playlists.forEach { playlist ->
                     Text(
                         playlist.name,
                         Modifier.fillMaxWidth().clickable {
                             app.library.addToPlaylist(playlist.id, song)
+                            onClose()
+                        }.padding(vertical = 12.dp),
+                    )
+                }
+                app.account.playlists.forEach { playlist ->
+                    Text(
+                        "${playlist.title} (YouTube)",
+                        Modifier.fillMaxWidth().clickable {
+                            app.account.addToPlaylist(playlist.browseId!!, song)
                             onClose()
                         }.padding(vertical = 12.dp),
                     )

@@ -129,12 +129,13 @@ private fun Controls(app: Oxide, song: Song) {
                 if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 "Like",
                 liked,
-            ) { app.library.toggleLike(song) }
+            ) { app.account.toggleLike(song) }
             Toggled(
                 Icons.Rounded.Download,
                 "Download",
                 app.library.data.downloads.any { it.id == song.id } || song.id in playback.downloading,
             ) { playback.download(song) }
+            TextButton({ playback.watch() }) { Text("Video") }
         }
         playback.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }

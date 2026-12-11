@@ -196,6 +196,14 @@ fun LibraryScreen(app: Oxide, open: (Route) -> Unit) {
         item { CollectionRow("Liked songs", "${data.liked.size} songs", data.liked.firstOrNull()?.artwork) { open(Route.Liked) } }
         item { CollectionRow("Downloads", "${data.downloads.size} songs", data.downloads.firstOrNull()?.artwork) { open(Route.Downloads) } }
         item { CollectionRow("History", "${data.history.size} songs", data.history.firstOrNull()?.artwork) { open(Route.History) } }
+        if (app.account.signedIn) {
+            item { Heading("YouTube Music") }
+            ACCOUNT_PAGES.forEach { (title, browseId) ->
+                item { CollectionRow(title, "From your account", null) { open(Route.Online(browseId, title)) } }
+            }
+        } else {
+            item { TextButton({ app.account.signIn() }, Modifier.padding(8.dp)) { Text("Sign in to YouTube Music") } }
+        }
         item { Heading("Playlists") }
         items(data.playlists) { playlist ->
             CollectionRow(playlist.name, "${playlist.songs.size} songs", playlist.songs.firstOrNull()?.artwork) {
@@ -224,7 +232,7 @@ fun LibraryScreen(app: Oxide, open: (Route) -> Unit) {
 @Composable
 fun RouteScreen(app: Oxide, route: Route, open: (Route) -> Unit, back: () -> Unit) {
     if (route is Route.Online) {
-        OnlineScreen(app, route.browseId, open, back)
+        OnlineScreen(app, route, open, back)
         return
     }
     val data = app.library.data
@@ -262,16 +270,16 @@ fun RouteScreen(app: Oxide, route: Route, open: (Route) -> Unit, back: () -> Uni
 }
 
 @Composable
-private fun OnlineScreen(app: Oxide, browseId: String, open: (Route) -> Unit, back: () -> Unit) {
+private fun OnlineScreen(app: Oxide, route: Route.Online, open: (Route) -> Unit, back: () -> Unit) {
     var page by remember { mutableStateOf<Page?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(browseId) {
-        load({ error = it }) { page = app.youtube.page(browseId) }
+    LaunchedEffect(route.browseId) {
+        load({ error = it }) { page = app.youtube.page(route.browseId) }
     }
     val shown = page
     val all = shown?.shelves.orEmpty().flatMap { shelf -> shelf.items.mapNotNull { it.song } }.distinctBy { it.id }
     LazyColumn(Modifier.fillMaxSize()) {
-        header(shown?.title.orEmpty(), shown?.subtitle.orEmpty(), shown?.artwork, back)
+        header(shown?.title.orEmpty().ifEmpty { route.title }, shown?.subtitle.orEmpty(), shown?.artwork, back)
         if (shown == null) {
             item {
                 Box(Modifier.padding(16.dp)) {
@@ -284,7 +292,7 @@ private fun OnlineScreen(app: Oxide, browseId: String, open: (Route) -> Unit, ba
         shown?.shelves?.forEach { shelf ->
             if (shown.shelves.size > 1) item { Heading(shelf.title) }
             // Songs are listed; albums and artists are shown as cards.
-            if (shelf.items.all { it.song == null }) {
+            if (!shelf.grid && shelf.items.all { it.song == null }) {
                 item { Cards(app, shelf.items, open) }
             } else {
                 items(shelf.items) { item ->
@@ -322,12 +330,26 @@ private fun PlayButtons(app: Oxide, songs: List<Song>) {
     }
 }
 
+private val ACCOUNT_PAGES = listOf(
+    "Liked music" to "VLLM",
+    "Your playlists" to "FEmusic_liked_playlists",
+    "Your albums" to "FEmusic_liked_albums",
+    "Your artists" to "FEmusic_library_corpus_track_artists",
+)
+
 private val THEME_COLORS = listOf(0xFFED5564, 0xFFFF8A3D, 0xFFE9C46A, 0xFF4CAF50, 0xFF26A69A, 0xFF42A5F5, 0xFF7E57C2, 0xFFEC407A)
 
 @Composable
 fun SettingsScreen(app: Oxide) {
     val data = app.library.data
     LazyColumn(Modifier.fillMaxSize()) {
+        item { Heading("Account") }
+        item {
+            TextButton(
+                { if (app.account.signedIn) app.account.signOut() else app.account.signIn() },
+                Modifier.padding(8.dp),
+            ) { Text(if (app.account.signedIn) "Sign out of YouTube Music" else "Sign in to YouTube Music") }
+        }
         item { Heading("Appearance") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
