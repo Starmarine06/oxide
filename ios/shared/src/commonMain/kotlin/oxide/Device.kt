@@ -1,0 +1,18 @@
+package oxide
+
+/** What the phone provides. Implemented in Swift. */
+interface Device {
+    /** Two-letter country code, for YouTube's recommendations. */
+    fun region(): String
+    fun read(name: String): String?
+    fun write(name: String, text: String)
+    fun download(id: String, url: String, userAgent: String, callback: DownloadCallback)
+    /** The file URL of a downloaded song, or null. */
+    fun downloaded(id: String): String?
+    fun deleteDownload(id: String)
+}
+
+interface DownloadCallback {
+    /** [error] is null when the file was saved. */
+    fun finished(error: String?)
+}

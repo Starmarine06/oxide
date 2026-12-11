@@ -41,7 +41,7 @@ final class Player: NSObject, AudioPlayer {
         }
     }
 
-    func load(url: String, userAgent: String, title: String, artist: String, artwork: String?) {
+    func load(url: String, userAgent: String, title: String, artist: String, artwork: String?, duration: Double) {
         guard let link = URL(string: url) else {
             listener?.onError(message: "Bad audio link")
             return
@@ -55,10 +55,8 @@ final class Player: NSObject, AudioPlayer {
         }
         let asset = AVURLAsset(url: link, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": userAgent]])
         let item = AVPlayerItem(asset: asset)
-        // AVPlayer can report twice the real length of these streams; the link states it.
-        let stated = URLComponents(url: link, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "dur" }?.value
-        duration = stated.flatMap(Double.init) ?? 0
+        // AVPlayer can report twice the real length of these streams, so Kotlin passes it in.
+        self.duration = duration
         if duration > 0 {
             item.forwardPlaybackEndTime = CMTime(seconds: duration, preferredTimescale: 600)
         }

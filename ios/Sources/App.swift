@@ -11,7 +11,7 @@ struct OxideApp: App {
 /// The screens are written in Kotlin (ios/shared); this hosts them.
 private struct SharedScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainKt.mainViewController(audio: Player())
+        MainKt.mainViewController(audio: Player(), device: PhoneDevice())
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

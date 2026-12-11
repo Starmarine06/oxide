@@ -6,12 +6,15 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Implemented in Swift on top of AVPlayer. */
 interface AudioPlayer {
     var listener: AudioListener?
-    fun load(url: String, userAgent: String, title: String, artist: String, artwork: String?)
+
+    /** [duration] is in seconds, 0 when unknown. */
+    fun load(url: String, userAgent: String, title: String, artist: String, artwork: String?, duration: Double)
     fun play()
     fun pause()
     fun stop()
@@ -26,15 +29,19 @@ interface AudioListener {
     fun onError(message: String)
 }
 
+enum class Repeat { OFF, ALL, ONE }
+
 /** The queue and what the screens show about it. Use from the main thread. */
 class Playback(
     private val youtube: YouTube,
     private val audio: AudioPlayer,
+    private val device: Device,
+    private val library: Library,
     private val scope: CoroutineScope,
 ) : AudioListener {
-    var queue by mutableStateOf(emptyList<Song>())
+    var queue by mutableStateOf(library.data.queue)
         private set
-    var index by mutableStateOf(0)
+    var index by mutableStateOf(library.data.index)
         private set
     var position by mutableStateOf(0.0)
         private set
@@ -46,11 +53,19 @@ class Playback(
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    var repeat by mutableStateOf(Repeat.OFF)
+    var sleepMinutes by mutableStateOf(0)
+        private set
+    var downloading by mutableStateOf(emptySet<String>())
+        private set
 
     val current: Song? get() = queue.getOrNull(index)
 
+    /** False after a restart, until the restored song is loaded into the player. */
+    private var loaded = false
     private var loadJob: Job? = null
     private var radioJob: Job? = null
+    private var sleepJob: Job? = null
 
     init {
         audio.listener = this
@@ -58,37 +73,87 @@ class Playback(
 
     /** Plays [song] now and queues songs like it. */
     fun start(song: Song) {
-        queue = listOf(song)
-        select(0)
-        radioJob?.cancel()
+        playAll(listOf(song), 0)
         radioJob = scope.launch {
             attempt {
                 val more = youtube.radio(song.id).filter { it.id != song.id }
-                queue = listOf(song) + more
+                queue = queue + more.filter { new -> queue.none { it.id == new.id } }
+                remember()
             }
         }
+    }
+
+    /** Plays a list such as an album or playlist. */
+    fun playAll(songs: List<Song>, from: Int = 0) {
+        if (songs.isEmpty()) return
+        radioJob?.cancel()
+        queue = songs
+        select(from)
+    }
+
+    fun shuffleAll(songs: List<Song>) = playAll(songs.shuffled())
+
+    /** Shuffles what comes after the current song. */
+    fun shuffleUpcoming() {
+        queue = queue.take(index + 1) + queue.drop(index + 1).shuffled()
+        remember()
+    }
+
+    fun playNext(song: Song) = insert(song, index + 1)
+
+    fun addToQueue(song: Song) = insert(song, queue.size)
+
+    private fun insert(song: Song, at: Int) {
+        if (queue.isEmpty()) return playAll(listOf(song))
+        queue = queue.toMutableList().apply { add(at.coerceAtMost(size), song) }
+        remember()
+    }
+
+    fun remove(target: Int) {
+        if (target == index || target !in queue.indices) return
+        queue = queue.filterIndexed { i, _ -> i != target }
+        if (target < index) index--
+        remember()
     }
 
     fun select(target: Int) {
         val song = queue.getOrNull(target) ?: return
         index = target
         position = 0.0
-        duration = 0.0
+        duration = song.duration
         loading = true
+        loaded = true
         message = null
+        remember()
         audio.stop()
         loadJob?.cancel()
         loadJob = scope.launch {
             attempt {
-                val stream = youtube.stream(song.id)
-                audio.load(stream.url, stream.userAgent, song.title, song.artist, song.artwork)
+                val file = device.downloaded(song.id)
+                if (file != null) {
+                    // The queued copy may not know the length; the download record does.
+                    val seconds = library.data.downloads.find { it.id == song.id }?.duration ?: song.duration
+                    audio.load(file, "", song.title, song.artist, song.artwork, seconds)
+                    library.played(song.copy(duration = seconds))
+                } else {
+                    val stream = youtube.stream(song.id)
+                    val seconds = seconds(stream.url).takeIf { it > 0 } ?: song.duration
+                    val known = song.copy(duration = seconds)
+                    queue = queue.map { if (it.id == song.id) known else it }
+                    audio.load(stream.url, stream.userAgent, song.title, song.artist, song.artwork, seconds)
+                    library.played(known)
+                }
             }
             loading = false
         }
     }
 
     fun toggle() {
-        if (playing) audio.pause() else audio.play()
+        when {
+            !loaded -> select(index)
+            playing -> audio.pause()
+            else -> audio.play()
+        }
     }
 
     fun seek(seconds: Double) {
@@ -96,24 +161,79 @@ class Playback(
         audio.seek(seconds)
     }
 
-    override fun onNext() = select(index + 1)
+    fun sleep(minutes: Int) {
+        sleepJob?.cancel()
+        sleepMinutes = minutes
+        if (minutes > 0) {
+            sleepJob = scope.launch {
+                delay(minutes * 60_000L)
+                audio.pause()
+                sleepMinutes = 0
+            }
+        }
+    }
+
+    fun download(song: Song) {
+        if (song.id in downloading || device.downloaded(song.id) != null) return
+        downloading = downloading + song.id
+        scope.launch {
+            try {
+                val stream = youtube.stream(song.id)
+                val known = song.copy(duration = seconds(stream.url))
+                device.download(song.id, stream.url, stream.userAgent, object : DownloadCallback {
+                    override fun finished(error: String?) {
+                        downloading = downloading - song.id
+                        if (error != null) {
+                            message = error
+                        } else {
+                            library.update { copy(downloads = listOf(known) + downloads.filter { it.id != song.id }) }
+                        }
+                    }
+                })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                downloading = downloading - song.id
+                message = e.message ?: "Download failed"
+            }
+        }
+    }
+
+    fun deleteDownload(id: String) {
+        device.deleteDownload(id)
+        library.update { copy(downloads = downloads.filter { it.id != id }) }
+    }
+
+    override fun onNext() {
+        if (index + 1 < queue.size) select(index + 1) else if (repeat == Repeat.ALL) select(0)
+    }
 
     /** Restarts the song unless it has only just begun. */
     override fun onPrevious() {
         if (position > 3 || index == 0) seek(0.0) else select(index - 1)
     }
 
-    override fun onEnded() = onNext()
+    override fun onEnded() {
+        if (repeat == Repeat.ONE) select(index) else onNext()
+    }
 
     override fun onProgress(position: Double, duration: Double, playing: Boolean) {
-        this.position = position
-        this.duration = duration
         this.playing = playing
+        // While a song is loading the player is empty and has nothing to say about it.
+        if (loading) return
+        this.position = position
+        if (duration > 0) this.duration = duration
     }
 
     override fun onError(message: String) {
         this.message = message
     }
+
+    private fun remember() = library.update { copy(queue = this@Playback.queue, index = this@Playback.index) }
+
+    /** Stream links state the song's length. */
+    private fun seconds(url: String) =
+        Regex("[?&]dur=([0-9.]+)").find(url)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
 
     private suspend fun attempt(block: suspend () -> Unit) {
         try {
