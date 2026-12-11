@@ -32,17 +32,20 @@ struct SpeedDial: View {
                 }
                 ForEach(Array(songs.prefix(4)), id: \.key) { song in
                     Button { model.playback.start(song: song) } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            Artwork(url: song.artwork, radius: 16)
-                            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            Text(song.title)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .padding(8)
-                        }
-                        .aspectRatio(1, contentMode: .fit)
+                        Color.clear
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay {
+                                ZStack(alignment: .bottomLeading) {
+                                    Artwork(url: song.artwork, radius: 16)
+                                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                                    Text(song.title)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                        .padding(8)
+                                }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .contextMenu { SongActions(song: song) }
@@ -54,17 +57,19 @@ struct SpeedDial: View {
 
     private func tile(title: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 30, weight: .semibold))
-                Text(title).font(.footnote.weight(.semibold)).lineLimit(1)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .aspectRatio(1, contentMode: .fit)
-            .background(
-                LinearGradient(colors: [tint, tint.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 8) {
+                        Image(systemName: icon).font(.system(size: 30, weight: .semibold))
+                        Text(title).font(.footnote.weight(.semibold)).lineLimit(1)
+                    }
+                    .foregroundStyle(.white)
+                }
+                .background(
+                    LinearGradient(colors: [tint, tint.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                )
         }
         .buttonStyle(.plain)
     }
