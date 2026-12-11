@@ -33,8 +33,19 @@ final class Player: NSObject, AudioPlayer {
             self?.stayAwake()
             self?.listener?.onEnded()
         }
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            // Headphones came out; the system pauses by itself.
+            if note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                self?.listener?.onInterrupted()
+            }
+        }
         center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             // Resume after a call or an alarm when the system says to.
+            if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                self?.listener?.onInterrupted()
+                return
+            }
             guard let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
                   AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
             else { return }

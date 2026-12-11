@@ -15,6 +15,8 @@ class Oxide(
     val library: Library,
     val lyrics: Lyrics,
     val account: Account,
+    val device: Device,
+    val together: Together,
 )
 
 /** A screen opened on top of a tab. */
@@ -23,6 +25,8 @@ sealed interface Route {
     data object Liked : Route
     data object History : Route
     data object Downloads : Route
+    data object Jam : Route
+    data object Devices : Route
     data class Mine(val playlistId: String) : Route
 }
 
@@ -63,6 +67,7 @@ fun App(app: Oxide) {
                         }
                     }
                 }
+                TogetherBanner(app)
                 MiniPlayer(app) { expanded = true }
                 NavigationBar(windowInsets = WindowInsets(0)) {
                     Tab.entries.forEach { entry ->

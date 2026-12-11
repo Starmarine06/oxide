@@ -38,6 +38,10 @@ final class PhoneDevice: NSObject, Device {
         SecItemAdd(item as CFDictionary, nil)
     }
 
+    func share(text: String) {
+        present(UIActivityViewController(activityItems: [text], applicationActivities: nil))
+    }
+
     func signIn(callback: SignInCallback) {
         present(SignIn.screen { callback.finished(cookie: $0) })
     }

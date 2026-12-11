@@ -194,6 +194,46 @@ pub fn global() -> &'static Arc<Jam> {
     JAM.get_or_init(Jam::new)
 }
 
+/// The same two calls for the iPhone app, as plain C.
+#[cfg(not(target_os = "android"))]
+mod c {
+    use super::*;
+    use std::ffi::{c_char, CStr, CString};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    /// # Safety
+    /// `request` must be a NUL-terminated string.
+    #[no_mangle]
+    pub unsafe extern "C" fn oxide_jam_call(request: *const c_char) {
+        if request.is_null() {
+            return;
+        }
+        let Ok(request) = CStr::from_ptr(request).to_str() else { return };
+        // A panic must not cross into Swift.
+        let _ = catch_unwind(AssertUnwindSafe(|| global().call(request)));
+    }
+
+    /// Null when nothing came in time.
+    #[no_mangle]
+    pub extern "C" fn oxide_jam_next(timeout_ms: u64) -> *mut c_char {
+        catch_unwind(AssertUnwindSafe(|| global().next(Duration::from_millis(timeout_ms))))
+            .ok()
+            .flatten()
+            .and_then(|event| CString::new(event).ok())
+            .map(CString::into_raw)
+            .unwrap_or(std::ptr::null_mut())
+    }
+
+    /// # Safety
+    /// `event` must come from `oxide_jam_next`, and only once.
+    #[no_mangle]
+    pub unsafe extern "C" fn oxide_jam_free(event: *mut c_char) {
+        if !event.is_null() {
+            drop(CString::from_raw(event));
+        }
+    }
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use super::*;

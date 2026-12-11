@@ -29,6 +29,8 @@ interface AudioListener {
     fun onNext()
     fun onPrevious()
     fun onError(message: String)
+    /** The phone paused the music itself. */
+    fun onInterrupted()
 }
 
 enum class Repeat { OFF, ALL, ONE }
@@ -61,10 +63,22 @@ class Playback(
     var downloading by mutableStateOf(emptySet<String>())
         private set
 
+    /** Takes the song when this phone is a guest in a Jam. */
+    var guestAdd: ((Song) -> Boolean)? = null
+
+    /** The current song followed the last one without anyone asking. */
+    var advancedByItself = false
+        private set
+
+    /** A call or unplugged headphones stopped the music, not the listener. */
+    var pausedByPhone = false
+        private set
+
     val current: Song? get() = queue.getOrNull(index)
 
     /** False after a restart, until the restored song is loaded into the player. */
-    private var loaded = false
+    var loaded = false
+        private set
     private var loadJob: Job? = null
     private var radioJob: Job? = null
     private var sleepJob: Job? = null
@@ -105,7 +119,22 @@ class Playback(
 
     fun addToQueue(song: Song) = insert(song, queue.size)
 
+    /** Replaces everything after the current song. */
+    fun replaceUpcoming(songs: List<Song>) {
+        val next = queue.take(index + 1) + songs
+        if (next.map { it.id } == queue.map { it.id }) return
+        queue = next
+        remember()
+    }
+
+    fun pause() = audio.pause()
+
+    fun resume() {
+        if (loaded) audio.play() else select(index)
+    }
+
     private fun insert(song: Song, at: Int) {
+        if (guestAdd?.invoke(song) == true) return
         if (queue.isEmpty()) return playAll(listOf(song))
         queue = queue.toMutableList().apply { add(at.coerceAtMost(size), song) }
         remember()
@@ -120,6 +149,7 @@ class Playback(
 
     fun select(target: Int) {
         val song = queue.getOrNull(target) ?: return
+        advancedByItself = false
         index = target
         position = 0.0
         duration = song.duration
@@ -236,10 +266,16 @@ class Playback(
 
     override fun onEnded() {
         if (repeat == Repeat.ONE) select(index) else onNext()
+        advancedByItself = true
+    }
+
+    override fun onInterrupted() {
+        pausedByPhone = true
     }
 
     override fun onProgress(position: Double, duration: Double, playing: Boolean) {
         this.playing = playing
+        if (playing) pausedByPhone = false
         // While a song is loading the player is empty and has nothing to say about it.
         if (loading) return
         this.position = position

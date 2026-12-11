@@ -11,6 +11,8 @@ targets:
       # Built by Gradle before xcodegen runs; static, so nothing to embed.
       - framework: shared/build/bin/iosArm64/releaseFramework/Shared.framework
         embed: false
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
     info:
       path: Info.plist
       properties:
@@ -18,6 +20,9 @@ targets:
         # Compose Multiplatform refuses to start without this.
         CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [audio]
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.oxide
+            CFBundleURLSchemes: [oxide]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
@@ -25,3 +30,8 @@ targets:
         # Kept from the test app, so this installs over it.
         PRODUCT_BUNDLE_IDENTIFIER: dev.oxide.spike
         SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/OxideJam.h
+        # The Jam, built by cargo before xcodebuild runs.
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../oxide-jam-android/target/aarch64-apple-ios/release
+        OTHER_LDFLAGS: -loxide_jam_android

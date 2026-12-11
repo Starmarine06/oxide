@@ -6,7 +6,12 @@ import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.MainScope
 import platform.UIKit.UIViewController
 
-fun mainViewController(audio: AudioPlayer, device: Device): UIViewController {
+/** An invite or pairing link the phone was asked to open. */
+fun openLink(url: String) {
+    openedLink = appLink(url)
+}
+
+fun mainViewController(audio: AudioPlayer, device: Device, jam: JamBridge): UIViewController {
     // Cookies are sent by hand, so the system's own store must stay out of the way.
     val http = HttpClient(Darwin) {
         engine {
@@ -20,6 +25,8 @@ fun mainViewController(audio: AudioPlayer, device: Device): UIViewController {
     val library = Library(device)
     val scope = MainScope()
     val playback = Playback(youtube, audio, device, library, scope)
-    val app = Oxide(youtube, playback, library, Lyrics(), Account(youtube, device, library, scope))
+    val account = Account(youtube, device, library, scope)
+    val together = Together(jam, playback, youtube, library, account, scope)
+    val app = Oxide(youtube, playback, library, Lyrics(), account, device, together)
     return ComposeUIViewController { App(app) }
 }

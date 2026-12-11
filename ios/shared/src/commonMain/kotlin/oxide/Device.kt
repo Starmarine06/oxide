@@ -8,6 +8,8 @@ interface Device {
     /** The account cookies, kept in the Keychain. Null clears them. */
     fun secret(): String?
     fun setSecret(value: String?)
+    /** Opens the share sheet. */
+    fun share(text: String)
     /** Shows Google's sign-in page. */
     fun signIn(callback: SignInCallback)
     fun read(name: String): String?

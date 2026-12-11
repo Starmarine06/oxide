@@ -20,6 +20,11 @@ data class Saved(
     val themeColor: Long = 0xFFED5564,
     val pureBlack: Boolean = false,
     val darkTheme: Boolean = true,
+    val pairLink: String = "",
+    val pairDevice: String = "",
+    val pairSeen: Long = 0,
+    /** "on" to pair through the account, "off" never to, empty until asked. */
+    val pairSync: String = "",
 )
 
 /** Everything kept between launches, in one JSON file. */

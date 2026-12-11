@@ -192,6 +192,9 @@ fun LibraryScreen(app: Oxide, open: (Route) -> Unit) {
     var creating by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize()) {
+        item { Heading("Together") }
+        item { CollectionRow("Oxide Jam", "Listen with others", null) { open(Route.Jam) } }
+        item { CollectionRow("Continue on other devices", "Move the music between devices", null) { open(Route.Devices) } }
         item { Heading("Library") }
         item { CollectionRow("Liked songs", "${data.liked.size} songs", data.liked.firstOrNull()?.artwork) { open(Route.Liked) } }
         item { CollectionRow("Downloads", "${data.downloads.size} songs", data.downloads.firstOrNull()?.artwork) { open(Route.Downloads) } }
@@ -235,6 +238,8 @@ fun RouteScreen(app: Oxide, route: Route, open: (Route) -> Unit, back: () -> Uni
         OnlineScreen(app, route, open, back)
         return
     }
+    if (route == Route.Jam) return JamScreen(app, back)
+    if (route == Route.Devices) return DevicesScreen(app, back)
     val data = app.library.data
     val playlist = (route as? Route.Mine)?.let { mine -> data.playlists.find { it.id == mine.playlistId } }
     val title = when (route) {

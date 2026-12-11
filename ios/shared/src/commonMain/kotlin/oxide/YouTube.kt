@@ -180,13 +180,43 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
         return Item(title, subtitle, art, browseId = browseId)
     }
 
+    /** Details for songs known only by id. */
+    suspend fun songs(ids: List<String>): List<Song> = panel(post("music/get_queue", WEB) {
+        putJsonArray("videoIds") { ids.forEach { add(it) } }
+    })
+
+    data class OwnPlaylist(val id: String, val description: String, val privacy: String)
+
+    /** The signed-in account's own playlists called [title]. */
+    suspend fun ownPlaylists(title: String): List<OwnPlaylist> {
+        val ids = page("FEmusic_liked_playlists").shelves.flatMap { it.items }
+            .filter { it.title == title }.mapNotNull { it.browseId }.distinct()
+        return ids.take(5).map { id ->
+            // Only the owner of a playlist is sent its edit header.
+            val header = post("browse", WEB) { put("browseId", id) }.all("musicPlaylistEditHeaderRenderer").firstOrNull()
+            OwnPlaylist(id, header?.get("description").runs(), header?.get("privacy").string().orEmpty())
+        }
+    }
+
+    suspend fun createPrivatePlaylist(title: String, description: String) {
+        post("playlist/create", WEB) {
+            put("title", title)
+            put("description", description)
+            put("privacyStatus", "PRIVATE")
+        }
+    }
+
     /** Songs YouTube Music would play after [videoId], starting with it. */
     suspend fun radio(videoId: String): List<Song> {
         val json = post("next", WEB) {
             put("videoId", videoId)
             put("playlistId", "RDAMVM$videoId")
         }
-        return json.all("playlistPanelVideoRenderer").mapNotNull { item ->
+        return panel(json)
+    }
+
+    private fun panel(json: JsonObject): List<Song> =
+        json.all("playlistPanelVideoRenderer").mapNotNull { item ->
             Song(
                 id = item["videoId"].string() ?: return@mapNotNull null,
                 title = item.path("title", "runs").array().firstOrNull().path("text").string()
@@ -195,7 +225,6 @@ class YouTube(private val http: HttpClient = HttpClient(), private val region: S
                 artwork = artwork(item["thumbnail"]),
             )
         }.distinctBy { it.id }
-    }
 
     /** Direct AAC link (itag 140). AVPlayer cannot play the Opus/WebM formats. */
     suspend fun stream(videoId: String): Stream {
