@@ -57,6 +57,14 @@ class Library internal constructor(private val device: Device) {
         copy(playlists = playlists + Playlist(key, name, listOfNotNull(first)))
     }
 
+    /** Keeps a downloaded album or playlist on the phone, to find it without a connection. */
+    fun keepPlaylist(name: String, songs: List<Song>) {
+        val old = data.playlists.find { it.name == name }
+        if (old == null) createPlaylist(name, null)
+        val key = data.playlists.first { it.name == name }.key
+        editPlaylist(key) { kept -> (kept + songs).distinctBy { it.id } }
+    }
+
     fun deletePlaylist(key: String) = update { copy(playlists = playlists.filter { it.key != key }) }
 
     fun addToPlaylist(key: String, song: Song) = editPlaylist(key) { songs -> songs.filter { it.id != song.id } + song }

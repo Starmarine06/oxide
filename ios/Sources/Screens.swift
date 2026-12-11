@@ -58,7 +58,7 @@ struct RootView: View {
                 }
             }
             .tabBarMinimizeBehavior(.onScrollDown)
-            .tabViewBottomAccessory { MiniPlayer() }
+            .tabViewBottomAccessory { AccessoryPlayer() }
         } else {
             ZStack(alignment: .bottom) {
                 ForEach(AppTab.allCases) { entry in
@@ -182,14 +182,13 @@ private struct BarInset: ViewModifier {
     @EnvironmentObject var model: Model
     @EnvironmentObject var look: Look
 
-    private var height: CGFloat {
-        if look.systemBars { return 0 }
-        return model.playback.current == nil ? 70 : 134
-    }
-
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: height)
+        if look.systemBars {
+            content
+        } else {
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: model.playback.current == nil ? 70 : 134)
+            }
         }
     }
 }
@@ -382,6 +381,7 @@ struct SongsScreen: View {
         let list = songs
         List {
             PlayButtons(songs: list)
+            if !list.isEmpty && route != .downloads { DownloadButton(songs: list) }
             if list.isEmpty {
                 Text("Nothing here yet").foregroundStyle(.secondary).listRowSeparator(.hidden)
             }
@@ -477,7 +477,10 @@ struct OnlineScreen: View {
     @ViewBuilder private func content(_ page: Page) -> some View {
         let songs = allSongs(page)
         header(page)
-        if !songs.isEmpty { PlayButtons(songs: songs) }
+        if !songs.isEmpty {
+            PlayButtons(songs: songs)
+            DownloadButton(songs: songs, keepAs: page.title.isEmpty ? title : page.title)
+        }
         ForEach(Array(page.shelves.enumerated()), id: \.offset) { _, shelf in
             shelfView(shelf, titled: page.shelves.count > 1, songs: songs)
         }

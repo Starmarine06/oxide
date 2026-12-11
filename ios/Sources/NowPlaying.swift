@@ -3,8 +3,19 @@ import MediaPlayer
 import Shared
 import SwiftUI
 
+/// The mini player in Apple's bar, which has less room once the bar has collapsed.
+@available(iOS 26.0, *)
+struct AccessoryPlayer: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
+    var body: some View {
+        MiniPlayer(compact: placement == .inline)
+    }
+}
+
 struct MiniPlayer: View {
     @EnvironmentObject var model: Model
+    var compact = false
 
     var body: some View {
         let song = model.playback.current
@@ -30,7 +41,7 @@ struct MiniPlayer: View {
 
     @ViewBuilder private var controls: some View {
         if model.playback.loading {
-            ProgressView().frame(width: 32)
+            ProgressView().frame(width: 32, height: 40)
         } else {
             Button { model.playback.toggle() } label: {
                 Image(systemName: model.playback.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 32, height: 40)
@@ -38,11 +49,13 @@ struct MiniPlayer: View {
             .buttonStyle(.plain)
             .accessibilityLabel(model.playback.playing ? "Pause" : "Play")
         }
-        Button { model.playback.onNext() } label: {
-            Image(systemName: "forward.fill").font(.title3).frame(width: 36, height: 40)
+        if !compact {
+            Button { model.playback.onNext() } label: {
+                Image(systemName: "forward.fill").font(.title3).frame(width: 36, height: 40)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Next")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Next")
     }
 }
 
@@ -123,6 +136,17 @@ struct NowPlaying: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Favourite")
+            Button {
+                if !model.library.isDownloaded(song: song) { model.playback.download(song: song) }
+            } label: {
+                if model.playback.isDownloading(song: song) {
+                    ProgressView().frame(width: 34, height: 34).surface(17)
+                } else {
+                    circle(model.library.isDownloaded(song: song) ? "checkmark" : "arrow.down")
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.library.isDownloaded(song: song) ? "Downloaded" : "Download")
             Menu { more(song) } label: { circle("ellipsis") }
                 .accessibilityLabel("More")
         }

@@ -1,6 +1,7 @@
 package oxide
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -112,6 +113,8 @@ class Playback internal constructor(
     fun cycleRepeat() {
         repeatMode = Repeat.entries[(repeatMode.ordinal + 1) % Repeat.entries.size]
     }
+
+    val hasDownloads: Boolean get() = downloading.isNotEmpty()
 
     fun isCurrent(song: Song) = current?.id == song.id
 
@@ -248,30 +251,52 @@ class Playback internal constructor(
         }
     }
 
-    fun download(song: Song) {
-        if (song.id in downloading || device.downloaded(song.id) != null) return
-        downloading = downloading + song.id
-        scope.launch {
-            try {
-                val stream = youtube.stream(song.id)
-                val known = song.copy(duration = seconds(stream.url))
-                device.download(song.id, stream.url, stream.userAgent, object : DownloadCallback {
-                    override fun finished(error: String?) {
-                        downloading = downloading - song.id
-                        if (error != null) {
-                            message = error
-                        } else {
-                            library.update { copy(downloads = listOf(known) + downloads.filter { it.id != song.id }) }
-                        }
-                    }
-                })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                downloading = downloading - song.id
-                message = e.message ?: "Download failed"
-            }
+    fun download(song: Song) = downloadAll(listOf(song))
+
+    private val waiting = ArrayDeque<Song>()
+    private var downloadJob: Job? = null
+
+    /** Saves songs one after another, skipping those already here or on the way. */
+    fun downloadAll(songs: List<Song>) {
+        val wanted = songs.distinctBy { it.id }.filter { it.id !in downloading && device.downloaded(it.id) == null }
+        if (wanted.isEmpty()) return
+        downloading = downloading + wanted.map { it.id }
+        waiting.addAll(wanted)
+        if (downloadJob?.isActive != true) {
+            downloadJob = scope.launch { while (waiting.isNotEmpty()) fetch(waiting.removeFirst()) }
         }
+    }
+
+    /** Drops the songs still waiting. The one being saved finishes. */
+    fun cancelDownloads(songs: List<Song>) {
+        val ids = songs.map { it.id }.toSet()
+        val dropped = waiting.filter { it.id in ids }.map { it.id }.toSet()
+        waiting.removeAll { it.id in dropped }
+        downloading = downloading - dropped
+    }
+
+    private suspend fun fetch(song: Song) {
+        try {
+            val stream = youtube.stream(song.id)
+            val known = song.copy(duration = seconds(stream.url).takeIf { it > 0 } ?: song.duration)
+            val done = CompletableDeferred<String?>()
+            device.download(song.id, stream.url, stream.userAgent, object : DownloadCallback {
+                override fun finished(error: String?) {
+                    done.complete(error)
+                }
+            })
+            val error = done.await()
+            if (error != null) {
+                message = error
+            } else {
+                library.update { copy(downloads = listOf(known) + downloads.filter { it.id != song.id }) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            message = e.message ?: "Download failed"
+        }
+        downloading = downloading - song.id
     }
 
     fun deleteDownload(song: Song) {

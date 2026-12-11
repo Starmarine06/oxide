@@ -141,6 +141,12 @@ struct SongRow: View {
         }
         .listRowBackground(Color.clear)
         .contextMenu { SongActions(song: song, remove: remove) }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !model.library.isDownloaded(song: song) {
+                Button { model.playback.download(song: song) } label: { Label("Download", systemImage: "arrow.down.circle") }
+                    .tint(.green)
+            }
+        }
         .swipeActions(edge: .leading) {
             Button { model.playback.playNext(song: song) } label: { Label("Play Next", systemImage: "text.insert") }
                 .tint(.indigo)
@@ -225,6 +231,45 @@ struct PlayButtons: View {
             Label(title, systemImage: icon).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
         }
         .buttonStyle(.bordered)
+    }
+}
+
+/// Saves a whole list for listening without a connection.
+struct DownloadButton: View {
+    @EnvironmentObject var model: Model
+    let songs: [Song]
+    /** The list is also kept under this name, so that it can be found offline. */
+    var keepAs: String?
+
+    var body: some View {
+        let saved = songs.filter { model.library.isDownloaded(song: $0) }.count
+        let busy = songs.contains { model.playback.isDownloading(song: $0) }
+        Button {
+            if busy {
+                model.playback.cancelDownloads(songs: songs)
+            } else {
+                if let keepAs, !keepAs.isEmpty { model.library.keepPlaylist(name: keepAs, songs: songs) }
+                model.playback.downloadAll(songs: songs)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if busy {
+                    ProgressView()
+                    Text("Downloading \(saved) of \(songs.count) · Cancel")
+                } else if saved == songs.count {
+                    Label("Downloaded", systemImage: "checkmark.circle.fill")
+                } else {
+                    Label("Download All", systemImage: "arrow.down.circle")
+                }
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.bordered)
+        .disabled(!busy && saved == songs.count)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
 

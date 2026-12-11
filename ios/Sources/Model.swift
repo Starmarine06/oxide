@@ -26,8 +26,11 @@ final class Model: NSObject, ObservableObject, ChangeListener {
         guard !pending else { return }
         pending = true
         DispatchQueue.main.async { [weak self] in
-            self?.pending = false
-            self?.objectWillChange.send()
+            guard let self else { return }
+            self.pending = false
+            // A locked phone stops downloads, so the screen stays on while any are running.
+            UIApplication.shared.isIdleTimerDisabled = self.playback.hasDownloads
+            self.objectWillChange.send()
         }
     }
 
