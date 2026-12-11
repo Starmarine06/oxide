@@ -42,6 +42,7 @@ shot() {
 shot home -screen home
 shot library -screen library
 shot search -screen search
+shot genres -screen genres
 shot jam -screen jam
 shot settings -screen settings
 shot appearance -screen appearance

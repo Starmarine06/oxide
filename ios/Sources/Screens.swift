@@ -146,6 +146,7 @@ struct RootView: View {
             case "search":
                 tab = .search
                 query = "daft punk"
+            case "genres": tab = .search
             case "settings", "appearance": model.showSettings = true
             case "player", "lyrics", "queue": model.showPlayer = true
             default: break
@@ -302,9 +303,34 @@ struct SearchScreen: View {
     @State private var filter = 0
     @State private var searched = ""
 
+    private var typing: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
     var body: some View {
+        Group {
+            if typing {
+                results
+            } else {
+                GenreGrid { query = $0 }
+            }
+        }
+        .barInset()
+        .navigationTitle("Search")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Artists, songs and more")
+        .autocorrectionDisabled()
+        .task(id: "\(filter)|\(query)") {
+            let wanted = "\(filter)|\(query)"
+            guard wanted != searched else { return }
+            // Wait for the typing to pause.
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            searched = wanted
+            model.core.search.run(query: query, filter: Int32(filter))
+        }
+    }
+
+    private var results: some View {
         let search = model.core.search
-        List {
+        return List {
             Picker("Kind", selection: $filter) {
                 Text("Songs").tag(0)
                 Text("Albums").tag(1)
@@ -324,19 +350,6 @@ struct SearchScreen: View {
             }
         }
         .listStyle(.plain)
-        .barInset()
-        .navigationTitle("Search")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Artists, songs and more")
-        .autocorrectionDisabled()
-        .task(id: "\(filter)|\(query)") {
-            let wanted = "\(filter)|\(query)"
-            guard wanted != searched else { return }
-            // Wait for the typing to pause.
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            guard !Task.isCancelled else { return }
-            searched = wanted
-            model.core.search.run(query: query, filter: Int32(filter))
-        }
     }
 
     @ViewBuilder private func result(_ item: Item) -> some View {
