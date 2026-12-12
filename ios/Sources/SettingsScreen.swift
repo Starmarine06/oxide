@@ -42,7 +42,12 @@ struct SettingsScreen: View {
     private var account: some View {
         Section {
             if model.account.signedIn {
-                Label("Signed in to YouTube Music", systemImage: "checkmark.circle.fill")
+                HStack(spacing: 12) {
+                    if let photo = model.account.avatar {
+                        Artwork(url: photo, radius: 100, shines: false).frame(width: 44, height: 44).clipShape(Circle())
+                    }
+                    Label("Signed in to YouTube Music", systemImage: "checkmark.circle.fill")
+                }
                 Button("Sign Out", role: .destructive) { model.account.signOut() }
             } else {
                 Button("Sign in to YouTube Music") { model.account.signIn() }

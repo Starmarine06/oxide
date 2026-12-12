@@ -207,7 +207,11 @@ private struct AccountButton: View {
 
     var body: some View {
         Button { model.showSettings = true } label: {
-            Image(systemName: "person.crop.circle").font(.title2)
+            if model.account.signedIn, let photo = model.account.avatar {
+                Artwork(url: photo, radius: 100, shines: false).frame(width: 30, height: 30).clipShape(Circle())
+            } else {
+                Image(systemName: "person.crop.circle").font(.title2)
+            }
         }
         .accessibilityLabel("Account and settings")
     }

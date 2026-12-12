@@ -15,18 +15,25 @@ class Account internal constructor(
         private set
     var playlists by observed(emptyList<Item>())
         private set
+    /** Address of the profile picture, once known. */
+    var avatar by observed<String?>(null)
+        private set
 
     init {
         youtube.sha1 = device::sha1
         youtube.cookie = device.secret()
         signedIn = youtube.cookie != null
+        if (signedIn) loadAvatar()
     }
+
+    private fun loadAvatar() = quietly { avatar = youtube.avatar() }
 
     fun signIn() = device.signIn(object : SignInCallback {
         override fun finished(cookie: String) {
             device.setSecret(cookie)
             youtube.cookie = cookie
             signedIn = true
+            loadAvatar()
         }
     })
 
@@ -34,6 +41,7 @@ class Account internal constructor(
         device.setSecret(null)
         youtube.cookie = null
         signedIn = false
+        avatar = null
         playlists = emptyList()
     }
 

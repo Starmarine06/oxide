@@ -61,6 +61,18 @@ internal class YouTube(private val http: HttpClient = HttpClient(), private val 
     var cookie: String? = null
     var sha1: (String) -> String = { "" }
 
+    /** The signed-in account's profile picture, if YouTube Music gives one. */
+    suspend fun avatar(): String? {
+        val menu = post("account/account_menu", WEB) { put("deviceTheme", "DEVICE_THEME_SELECTED") }
+        val photo = menu.all("activeAccountHeaderRenderer").firstOrNull().path("accountPhoto", "thumbnails")
+            .array().lastOrNull().path("url").string()
+        if (photo != null) return photo
+        // The top bar of any page carries the same picture.
+        val top = post("browse", WEB) { put("browseId", HOME) }
+        return top.all("topbarMenuButtonRenderer").firstOrNull().path("avatar", "thumbnails")
+            .array().lastOrNull().path("url").string()
+    }
+
     suspend fun like(videoId: String, liked: Boolean) {
         post(if (liked) "like/like" else "like/removelike", WEB) {
             putJsonObject("target") { put("videoId", videoId) }
