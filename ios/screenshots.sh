@@ -57,8 +57,9 @@ shot home-matte -screen home -look matte
 shot home-colours -screen home -background 1 -gradientTop 2078384 -gradientBottom 725542
 shot home-light -screen home -background 1 -gradientTop 16771289 -gradientBottom 16756912
 shot home-cover -screen home -background 2
-shot home-list -screen home -homeLayout list -background 1
-shot home-cards -screen home -homeLayout cards -background 1
+shot home-list -screen home -homeSections list,liked,picks -background 1
+shot home-cards -screen home -homeSections cards,recent -background 1
+shot edit-home -screen edithome
 shot library-colours -screen library -background 1
 shot player-disc -screen player -disc 1
 shot appearance-colours -screen appearance -background 1

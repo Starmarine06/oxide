@@ -101,9 +101,7 @@ struct AppearanceScreen: View {
 
     private var layout: some View {
         Section("Layout") {
-            Picker("Home", selection: $look.home) {
-                ForEach(HomeStyle.allCases) { Text($0.name).tag($0) }
-            }
+            NavigationLink("Edit Home") { HomeEditor() }
             Toggle("Disc in the player", isOn: $look.disc)
         }
     }

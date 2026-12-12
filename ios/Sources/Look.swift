@@ -20,10 +20,28 @@ enum Scenery: Int, CaseIterable, Identifiable {
     var name: String { ["Plain", "My colours", "From cover"][rawValue] }
 }
 
-enum HomeStyle: String, CaseIterable, Identifiable {
-    case dial, list, cards
+/// The blocks Home is made of. The listener chooses which appear, and in what order.
+enum HomeSection: String, CaseIterable, Identifiable {
+    case dial, picks, cards, list, recap, mood, memories, recent, liked, downloads, feed
     var id: String { rawValue }
-    var name: String { ["dial": "Speed dial", "list": "List", "cards": "Big cards"][rawValue]! }
+
+    var name: String {
+        switch self {
+        case .dial: return "Speed dial"
+        case .picks: return "Quick picks"
+        case .cards: return "Big cards"
+        case .list: return "Jump back in"
+        case .recap: return "Recap"
+        case .mood: return "Mood"
+        case .memories: return "On this day"
+        case .recent: return "Recently played"
+        case .liked: return "Liked songs"
+        case .downloads: return "Downloads"
+        case .feed: return "From YouTube Music"
+        }
+    }
+
+    static let usual: [HomeSection] = [.dial, .picks, .recap, .mood, .memories, .recent, .feed]
 }
 
 /// How the app looks, kept between launches.
@@ -48,7 +66,9 @@ final class Look: ObservableObject {
     @Published var bottom: Int { didSet { Self.store.set(bottom, forKey: "gradientBottom"); shareColours() } }
     /// Shows the player's cover as a turning record.
     @Published var disc: Bool { didSet { Self.store.set(disc, forKey: "disc") } }
-    @Published var home: HomeStyle { didSet { Self.store.set(home.rawValue, forKey: "homeLayout") } }
+    @Published var sections: [HomeSection] {
+        didSet { Self.store.set(sections.map { $0.rawValue }.joined(separator: ","), forKey: "homeSections") }
+    }
 
     static let gradients = [(0xA8325F, 0x140D24), (0xF2762E, 0x190C14), (0x1FB6B0, 0x0B1226), (0x9B6BFF, 0x100C22), (0x2B2F3A, 0x08090C)]
 
@@ -75,7 +95,9 @@ final class Look: ObservableObject {
         top = Int(number("gradientTop", Double(Look.gradients[0].0)))
         bottom = Int(number("gradientBottom", Double(Look.gradients[0].1)))
         disc = store.bool(forKey: "disc")
-        home = HomeStyle(rawValue: store.string(forKey: "homeLayout") ?? "") ?? .dial
+        // An empty string is a Home the listener emptied; no value at all is one never edited.
+        sections = store.string(forKey: "homeSections")
+            .map { $0.split(separator: ",").compactMap { HomeSection(rawValue: String($0)) } } ?? HomeSection.usual
     }
 
     private var pending: DispatchWorkItem?
@@ -124,7 +146,7 @@ final class Look: ObservableObject {
         scenery = .plain
         (top, bottom) = Look.gradients[0]
         disc = false
-        home = .dial
+        sections = HomeSection.usual
     }
 
     var accent: Color { Color(hex: accentValue) }

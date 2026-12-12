@@ -222,6 +222,7 @@ struct HomeScreen: View {
     @EnvironmentObject var model: Model
     @EnvironmentObject var look: Look
     @State private var load: PageLoad?
+    @State private var editing = false
 
     private var recent: [Item] {
         model.library.data.history.prefix(12).map { song in
@@ -238,35 +239,70 @@ struct HomeScreen: View {
             }
         }
         .navigationTitle("Home")
-        .toolbar { AccountButton() }
+        .toolbar {
+            Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
+                .accessibilityLabel("Edit Home")
+            AccountButton()
+        }
+        .sheet(isPresented: $editing) {
+            NavigationStack {
+                HomeEditor()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = false } } }
+            }
+            .environmentObject(look).tint(look.accent)
+        }
+        .onAppear {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.string(forKey: "screen") == "edithome" { editing = true }
+            #endif
+        }
     }
 
     private var content: some View {
-        ScrollView {
+        let pool = homeSongs(model: model, page: load?.page)
+        let picks = quickPicks(from: load?.page, fallback: pool)
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
-                let pool = homeSongs(model: model, page: load?.page)
-                if !pool.isEmpty {
-                    let picks = quickPicks(from: load?.page, fallback: pool)
-                    switch look.home {
-                    case .dial: SpeedDial(songs: pool)
-                    case .list: PickList(songs: pool)
-                    case .cards: BigCards(songs: pool)
-                    }
-                    QuickPicks(title: picks.title, songs: Array(picks.songs.prefix(20)))
-                }
-                RecapEntry()
-                MoodCard()
-                OnThisDayShelf()
-                if !recent.isEmpty {
-                    ShelfRow(title: "Recently Played", items: recent)
-                }
-                feed
+                ForEach(look.sections) { block($0, pool: pool, picks: picks) }
+                Button { editing = true } label: { Label("Edit Home", systemImage: "slider.horizontal.3") }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
             }
             .padding(.vertical, 8)
+        }
+        // The widgets get the picks even when Quick picks is off Home.
+        .onAppear { WidgetBridge.picks(Array(picks.songs.prefix(20))) }
+        .onChange(of: picks.songs.first?.key) { _ in
+            let now = quickPicks(from: load?.page, fallback: homeSongs(model: model, page: load?.page))
+            WidgetBridge.picks(Array(now.songs.prefix(20)))
         }
         .barInset()
         .refreshable { load?.reload() }
         .task(id: model.account.signedIn) { load = model.core.home() }
+    }
+
+    @ViewBuilder private func block(_ section: HomeSection, pool: [Song], picks: (title: String, songs: [Song])) -> some View {
+        switch section {
+        case .dial: if !pool.isEmpty { SpeedDial(songs: pool) }
+        case .picks: if !pool.isEmpty { QuickPicks(title: picks.title, songs: Array(picks.songs.prefix(20))) }
+        case .cards: if !pool.isEmpty { BigCards(songs: pool) }
+        case .list: if !pool.isEmpty { PickList(songs: pool) }
+        case .recap: RecapEntry()
+        case .mood: MoodCard()
+        case .memories: OnThisDayShelf()
+        case .recent: if !recent.isEmpty { ShelfRow(title: "Recently Played", items: recent) }
+        case .liked: shelf("Liked Songs", Array(model.library.data.liked.prefix(12)))
+        case .downloads: shelf("Downloads", Array(model.library.data.downloads.prefix(12)))
+        case .feed: feed
+        }
+    }
+
+    @ViewBuilder private func shelf(_ title: String, _ songs: [Song]) -> some View {
+        if !songs.isEmpty {
+            ShelfRow(title: title, items: songs.map { song in
+                Item(title: song.title, subtitle: song.artist, artwork: song.artwork, song: song, browseId: nil)
+            })
+        }
     }
 
     /// YouTube's own "Quick picks" shelf if the feed has one, else the first shelf of songs.
