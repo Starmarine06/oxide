@@ -283,6 +283,8 @@ struct HomeScreen: View {
 
     @ViewBuilder private func block(_ section: HomeSection, pool: [Song], picks: (title: String, songs: [Song])) -> some View {
         switch section {
+        case .shortcuts: Shortcuts()
+        case .playlists: PlaylistShelf()
         case .dial: if !pool.isEmpty { SpeedDial(songs: pool) }
         case .picks: if !pool.isEmpty { QuickPicks(title: picks.title, songs: Array(picks.songs.prefix(20))) }
         case .cards: if !pool.isEmpty { BigCards(songs: pool) }

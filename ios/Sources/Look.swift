@@ -22,11 +22,13 @@ enum Scenery: Int, CaseIterable, Identifiable {
 
 /// The blocks Home is made of. The listener chooses which appear, and in what order.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case dial, picks, cards, list, recap, mood, memories, recent, liked, downloads, feed
+    case shortcuts, playlists, dial, picks, cards, list, recap, mood, memories, recent, liked, downloads, feed
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .shortcuts: return "Shortcuts"
+        case .playlists: return "Your playlists"
         case .dial: return "Speed dial"
         case .picks: return "Quick picks"
         case .cards: return "Big cards"
@@ -41,7 +43,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         }
     }
 
-    static let usual: [HomeSection] = [.dial, .picks, .recap, .mood, .memories, .recent, .feed]
+    static let usual: [HomeSection] = [.shortcuts, .dial, .picks, .playlists, .recap, .mood, .memories, .recent, .feed]
 }
 
 /// How the app looks, kept between launches.

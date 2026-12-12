@@ -146,3 +146,84 @@ struct BigCards: View {
         .padding(.horizontal, 20)
     }
 }
+
+/// Tiles that jump straight to what the listener keeps.
+struct Shortcuts: View {
+    @EnvironmentObject var model: Model
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
+
+    var body: some View {
+        let saved = model.library.data
+        LazyVGrid(columns: columns, spacing: 10) {
+            tile("Liked", "\(saved.liked.count) songs", "heart.fill", .pink, .liked)
+            tile("Downloads", "\(saved.downloads.count) songs", "arrow.down.circle.fill", .green, .downloads)
+            tile("Playlists", "\(saved.playlists.count) saved", "music.note.list", .purple, .playlists)
+            tile("History", "\(saved.history.count) songs", "clock.fill", .orange, .history)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func tile(_ title: String, _ detail: String, _ icon: String, _ tint: Color, _ route: Route) -> some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(tint.gradient, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The listener's own playlists, side by side.
+struct PlaylistShelf: View {
+    @EnvironmentObject var model: Model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your playlists").font(.title2.bold()).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(Array(model.library.data.playlists.enumerated()), id: \.offset) { _, playlist in
+                        NavigationLink(value: Route.mine(key: playlist.key)) {
+                            face(playlist.name, "\(playlist.songs.count) songs") {
+                                Artwork(url: playlist.songs.first?.artwork, radius: 12)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    // Also what shows before there is any playlist.
+                    NavigationLink(value: Route.playlists) {
+                        face("New playlist", "Make one") {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color.primary.opacity(0.08))
+                                .overlay { Image(systemName: "plus").font(.largeTitle).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+    }
+
+    private func face<Picture: View>(_ title: String, _ detail: String, @ViewBuilder picture: () -> Picture) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            picture().frame(width: 130, height: 130)
+            Text(title).font(.subheadline).lineLimit(1)
+            Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(width: 130, alignment: .leading)
+    }
+}
