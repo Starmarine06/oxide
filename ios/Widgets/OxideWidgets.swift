@@ -138,6 +138,59 @@ private struct SongProgress: View {
     }
 }
 
+/// A button without a background, for the lock screen, which draws everything in one colour.
+private struct LockButton: View {
+    let action: String
+    let symbol: String
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: PlayerButtonIntent(action)) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The round lock screen widget: the song's progress around a play button.
+private struct LockDial: View {
+    let snapshot: WidgetStore.Snapshot
+
+    private var dial: some View {
+        let symbol = snapshot.playing ? "pause.fill" : "play.fill"
+        return ZStack {
+            AccessoryWidgetBackground()
+            if let span = snapshot.span {
+                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }) {
+                    Image(systemName: symbol).font(.title3)
+                }
+                .progressViewStyle(.circular)
+            } else {
+                let total = max(snapshot.duration ?? 0, 1)
+                Gauge(value: min(max(snapshot.position ?? 0, 0), total), in: 0...total) {
+                    EmptyView()
+                } currentValueLabel: {
+                    Image(systemName: symbol)
+                }
+                .gaugeStyle(.accessoryCircularCapacity)
+            }
+        }
+    }
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: PlayerButtonIntent("toggle")) { dial }
+                .buttonStyle(.plain)
+        } else {
+            dial
+        }
+    }
+}
+
 struct NowPlayingView: View {
     @Environment(\.widgetFamily) private var family
     let entry: OxideEntry
@@ -155,28 +208,27 @@ struct NowPlayingView: View {
     @ViewBuilder private var content: some View {
         switch family {
         case .accessoryCircular:
-            if let span = snapshot.span {
-                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }) {
-                    Image(systemName: "music.note")
-                }
-                .progressViewStyle(.circular)
-            } else {
-                ZStack {
-                    AccessoryWidgetBackground()
-                    Image(systemName: "play.fill").font(.title2)
-                }
-            }
+            LockDial(snapshot: snapshot)
         case .accessoryInline:
             Label(snapshot.now.map { "\($0.title) · \($0.artist)" } ?? "Open Oxide", systemImage: "music.note")
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 2) {
-                Text(snapshot.now?.title ?? "Open Oxide to start").font(.headline).lineLimit(1)
-                if let now = snapshot.now {
-                    Text(now.artist).font(.caption).lineLimit(1)
+            if let now = snapshot.now {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(now.title).font(.headline).lineLimit(1).widgetAccentable()
+                    Text(now.artist).font(.caption2).opacity(0.8).lineLimit(1)
+                    HStack(spacing: 0) {
+                        LockButton(action: "previous", symbol: "backward.fill")
+                        LockButton(action: "toggle", symbol: playSymbol)
+                        LockButton(action: "next", symbol: "forward.fill")
+                    }
                     SongProgress(snapshot: snapshot)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Label("Open Oxide to start", systemImage: "play.circle.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         case .systemSmall:
             if let now = snapshot.now {
                 VStack(alignment: .leading, spacing: 3) {
@@ -319,22 +371,10 @@ struct QuickPicksWidget: Widget {
     }
 }
 
-struct VisualizerWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Visualizer", provider: OxideProvider()) { entry in
-            VisualizerView(entry: entry)
-        }
-        .configurationDisplayName("Visualizer")
-        .description("Dancing bars while music plays.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
 @main
 struct OxideWidgets: WidgetBundle {
     var body: some Widget {
         NowPlayingWidget()
         QuickPicksWidget()
-        VisualizerWidget()
     }
 }
