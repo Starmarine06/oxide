@@ -75,7 +75,9 @@ final class Player: NSObject, AudioPlayer {
         itemObserver = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
             DispatchQueue.main.async {
-                self?.listener?.onError(message: item.error?.localizedDescription ?? "Could not play")
+                let error = item.error as NSError?
+                self?.listener?.onError(message: (error?.localizedDescription ?? "Could not play")
+                    + " [\(error?.domain ?? "") \(error?.code ?? 0)]")
             }
         }
         nowPlaying = [

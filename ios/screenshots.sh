@@ -47,6 +47,7 @@ shot jam -screen jam
 shot settings -screen settings
 shot appearance -screen appearance
 shot player -screen player
+shot play -screen play
 shot lyrics -screen lyrics
 shot queue -screen queue
 shot home-liquid -screen home -look glossy -shine liquid

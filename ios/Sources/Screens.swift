@@ -148,6 +148,9 @@ struct RootView: View {
                 query = "daft punk"
             case "genres": tab = .search
             case "settings", "appearance": model.showSettings = true
+            case "play":
+                model.playback.select(target: 0)
+                model.showPlayer = true
             case "player", "lyrics", "queue": model.showPlayer = true
             default: break
             }
