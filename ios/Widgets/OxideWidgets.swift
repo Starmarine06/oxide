@@ -319,10 +319,22 @@ struct QuickPicksWidget: Widget {
     }
 }
 
+struct VisualizerWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Visualizer", provider: OxideProvider()) { entry in
+            VisualizerView(entry: entry)
+        }
+        .configurationDisplayName("Visualizer")
+        .description("Dancing bars while music plays.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main
 struct OxideWidgets: WidgetBundle {
     var body: some Widget {
         NowPlayingWidget()
         QuickPicksWidget()
+        VisualizerWidget()
     }
 }

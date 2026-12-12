@@ -59,6 +59,8 @@ targets:
         CFBundleDisplayName: Oxide
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        # The visualizer's blinking font. The system only finds it when it is listed here.
+        UIAppFonts: [TimerMask-Regular.ttf]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.oxide.spike.widgets
