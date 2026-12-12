@@ -187,10 +187,11 @@ private struct BarInset: ViewModifier {
     @EnvironmentObject var look: Look
 
     func body(content: Content) -> some View {
+        let painted = content.scrollContentBackground(.hidden).background(ScreenBackground())
         if look.systemBars {
-            content
+            painted
         } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) {
+            painted.safeAreaInset(edge: .bottom, spacing: 0) {
                 Color.clear.frame(height: model.playback.current == nil ? 70 : 134)
             }
         }
@@ -219,6 +220,7 @@ private struct AccountButton: View {
 
 struct HomeScreen: View {
     @EnvironmentObject var model: Model
+    @EnvironmentObject var look: Look
     @State private var load: PageLoad?
 
     private var recent: [Item] {
@@ -244,8 +246,12 @@ struct HomeScreen: View {
             LazyVStack(alignment: .leading, spacing: 24) {
                 let pool = homeSongs(model: model, page: load?.page)
                 if !pool.isEmpty {
-                    SpeedDial(songs: pool)
                     let picks = quickPicks(from: load?.page, fallback: pool)
+                    switch look.home {
+                    case .dial: SpeedDial(songs: pool)
+                    case .list: PickList(songs: pool)
+                    case .cards: BigCards(songs: pool)
+                    }
                     QuickPicks(title: picks.title, songs: Array(picks.songs.prefix(20)))
                 }
                 RecapEntry()

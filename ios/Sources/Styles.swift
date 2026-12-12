@@ -1,0 +1,148 @@
+import Shared
+import SwiftUI
+
+/// The chosen background of the scrolling screens.
+struct ScreenBackground: View {
+    @EnvironmentObject var model: Model
+    @EnvironmentObject var look: Look
+
+    var body: some View {
+        switch look.scenery {
+        case .plain:
+            Color(.systemBackground).ignoresSafeArea()
+        case .colours:
+            LinearGradient(colors: [Color(hex: look.top), Color(hex: look.bottom)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        case .cover:
+            ZStack {
+                Color.black
+                GeometryReader { space in
+                    Artwork(url: model.playback.current?.artwork, radius: 0, shines: false)
+                        .frame(width: space.size.height, height: space.size.height)
+                        .position(x: space.size.width / 2, y: space.size.height / 2)
+                        .blur(radius: 70)
+                        .saturation(look.colour / 100 * 1.9)
+                }
+                Color.black.opacity(0.62)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+/// The cover on a record that turns while the music plays.
+struct DiscArt: View {
+    let url: String?
+    let spinning: Bool
+    /// Degrees turned before the last pause.
+    @State private var turned = 0.0
+    @State private var since: Date?
+
+    var body: some View {
+        TimelineView(.animation(paused: !spinning)) { time in
+            record.rotationEffect(.degrees(turned + (since.map { time.date.timeIntervalSince($0) * 36 } ?? 0)))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .onAppear { since = spinning ? Date() : nil }
+        .onChange(of: spinning) { now in
+            if let since { turned += Date().timeIntervalSince(since) * 36 }
+            since = now ? Date() : nil
+        }
+    }
+
+    private var record: some View {
+        GeometryReader { space in
+            let side = min(space.size.width, space.size.height)
+            ZStack {
+                Circle().fill(Color(hex: 0x0C0C10))
+                ForEach(0..<14, id: \.self) { ring in
+                    Circle().strokeBorder(Color.white.opacity(ring % 3 == 0 ? 0.13 : 0.06), lineWidth: 1)
+                        .padding(CGFloat(ring) * side * 0.018 + 4)
+                }
+                Artwork(url: url, radius: 0, shines: false)
+                    .frame(width: side * 0.48, height: side * 0.48)
+                    .clipShape(Circle())
+                Circle().fill(Color(hex: 0x0C0C10)).frame(width: side * 0.035, height: side * 0.035)
+                // A still highlight would hide the turning, so this one goes round too.
+                Circle().fill(AngularGradient(colors: [.clear, .white.opacity(0.12), .clear, .clear, .white.opacity(0.08), .clear],
+                                              center: .center))
+            }
+            .frame(width: side, height: side)
+            .position(x: space.size.width / 2, y: space.size.height / 2)
+        }
+    }
+}
+
+/// Home's picks as a list of rows.
+struct PickList: View {
+    @EnvironmentObject var model: Model
+    let songs: [Song]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Jump back in").font(.title2.bold())
+            ForEach(Array(songs.prefix(6)), id: \.key) { song in
+                Button { model.playback.start(song: song) } label: {
+                    HStack(spacing: 12) {
+                        Artwork(url: song.artwork, radius: 8, shines: false).frame(width: 52, height: 52)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(song.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text(song.artist).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "play.fill").foregroundStyle(.secondary)
+                    }
+                    .padding(8)
+                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .contextMenu { SongActions(song: song) }
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+}
+
+/// Home's picks as large covers.
+struct BigCards: View {
+    @EnvironmentObject var model: Model
+    let songs: [Song]
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ForEach(Array(songs.prefix(4)), id: \.key) { song in
+                Button { model.playback.start(song: song) } label: {
+                    Color.clear
+                        .frame(height: 190)
+                        .overlay {
+                            // The picture is square, so it is sized by the width and cropped.
+                            GeometryReader { space in
+                                Artwork(url: song.artwork, radius: 0)
+                                    .frame(width: space.size.width, height: space.size.width)
+                                    .position(x: space.size.width / 2, y: space.size.height / 2)
+                            }
+                            .allowsHitTesting(false)
+                        }
+                        .overlay {
+                            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                        }
+                        .overlay(alignment: .bottomLeading) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(song.title).font(.title3.bold()).lineLimit(1)
+                                Text(song.artist).font(.subheadline).opacity(0.8).lineLimit(1)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(14)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .contextMenu { SongActions(song: song) }
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+}

@@ -13,6 +13,19 @@ enum Shine: String, CaseIterable, Identifiable {
     var name: String { rawValue.capitalized }
 }
 
+/// What is behind the screens. The player keeps its own.
+enum Scenery: Int, CaseIterable, Identifiable {
+    case plain, colours, cover
+    var id: Int { rawValue }
+    var name: String { ["Plain", "My colours", "From cover"][rawValue] }
+}
+
+enum HomeStyle: String, CaseIterable, Identifiable {
+    case dial, list, cards
+    var id: String { rawValue }
+    var name: String { ["dial": "Speed dial", "list": "List", "cards": "Big cards"][rawValue]! }
+}
+
 /// How the app looks, kept between launches.
 final class Look: ObservableObject {
     private static let store = UserDefaults.standard
@@ -29,6 +42,15 @@ final class Look: ObservableObject {
     @Published var accentValue: Int { didSet { Self.store.set(accentValue, forKey: "accent"); applyToWindows() } }
     /// 0 follows the phone, 1 is light, 2 is dark.
     @Published var theme: Int { didSet { Self.store.set(theme, forKey: "theme"); applyToWindows() } }
+
+    @Published var scenery: Scenery { didSet { Self.store.set(scenery.rawValue, forKey: "background"); shareColours() } }
+    @Published var top: Int { didSet { Self.store.set(top, forKey: "gradientTop"); shareColours() } }
+    @Published var bottom: Int { didSet { Self.store.set(bottom, forKey: "gradientBottom"); shareColours() } }
+    /// Shows the player's cover as a turning record.
+    @Published var disc: Bool { didSet { Self.store.set(disc, forKey: "disc") } }
+    @Published var home: HomeStyle { didSet { Self.store.set(home.rawValue, forKey: "homeLayout") } }
+
+    static let gradients = [(0xA8325F, 0x140D24), (0xF2762E, 0x190C14), (0x1FB6B0, 0x0B1226), (0x9B6BFF, 0x100C22), (0x2B2F3A, 0x08090C)]
 
     static let accents = [0xF4672B, 0xFA2D48, 0xFFB000, 0x30D158, 0x0A84FF, 0xBF5AF2]
 
@@ -49,6 +71,32 @@ final class Look: ObservableObject {
         colour = number("colour", 65)
         accentValue = Int(number("accent", Double(Look.accents[0])))
         theme = Int(number("theme", 0))
+        scenery = Scenery(rawValue: Int(number("background", 0))) ?? .plain
+        top = Int(number("gradientTop", Double(Look.gradients[0].0)))
+        bottom = Int(number("gradientBottom", Double(Look.gradients[0].1)))
+        disc = store.bool(forKey: "disc")
+        home = HomeStyle(rawValue: store.string(forKey: "homeLayout") ?? "") ?? .dial
+    }
+
+    private var pending: DispatchWorkItem?
+
+    /// The widgets use the same colours. A colour picker reports every step of a drag, so this waits.
+    private func shareColours() {
+        applyToWindows()
+        pending?.cancel()
+        let colours = scenery == .colours ? [top, bottom] : nil
+        let work = DispatchWorkItem { WidgetBridge.colours(colours) }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    }
+
+    /// Text has to stay readable on whatever was picked.
+    private var style: UIUserInterfaceStyle {
+        switch scenery {
+        case .cover: return .dark
+        case .colours: return (Color.brightness(top) + Color.brightness(bottom)) / 2 < 0.6 ? .dark : .light
+        case .plain: return theme == 1 ? .light : theme == 2 ? .dark : .unspecified
+        }
     }
 
     /// Transparency, blur and gloss for a preset.
@@ -73,6 +121,10 @@ final class Look: ObservableObject {
         colour = 65
         accentValue = Look.accents[0]
         theme = 0
+        scenery = .plain
+        (top, bottom) = Look.gradients[0]
+        disc = false
+        home = .dial
     }
 
     var accent: Color { Color(hex: accentValue) }
@@ -88,7 +140,7 @@ final class Look: ObservableObject {
     func radius(_ base: CGFloat) -> CGFloat { base * CGFloat(corners / 100) }
 
     func applyToWindows() {
-        let style: UIUserInterfaceStyle = theme == 1 ? .light : theme == 2 ? .dark : .unspecified
+        let style = style
         let tint = UIColor(accent)
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {
@@ -100,6 +152,18 @@ final class Look: ObservableObject {
 }
 
 extension Color {
+    /// 0 is black and 1 is white, as the eye sees it.
+    static func brightness(_ hex: Int) -> Double {
+        (0.299 * Double((hex >> 16) & 0xFF) + 0.587 * Double((hex >> 8) & 0xFF) + 0.114 * Double(hex & 0xFF)) / 255
+    }
+
+    var hex: Int {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        func byte(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        return byte(red) << 16 | byte(green) << 8 | byte(blue)
+    }
+
     init(hex: Int) {
         self.init(
             red: Double((hex >> 16) & 0xFF) / 255,

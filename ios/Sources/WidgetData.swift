@@ -58,6 +58,8 @@ enum WidgetStore {
         var position: Double? = nil
         var duration: Double? = nil
         var saved: Date? = nil
+        /// The background the listener picked: top and bottom as RGB.
+        var colours: [Int]? = nil
 
         /// The stretch of time the song covers, when it is moving and its length is known.
         var span: ClosedRange<Date>? {

@@ -109,11 +109,17 @@ struct NowPlaying: View {
         switch pane {
         case .art:
             Spacer(minLength: 16)
-            Artwork(url: song.artwork, radius: 14)
-                .matchedGeometryEffect(id: "art", in: space)
-                .shadow(color: .black.opacity(0.5), radius: 26, y: 16)
-                .scaleEffect(model.playback.playing || model.playback.loading ? 1 : 0.82)
-                .animation(.spring(response: 0.45, dampingFraction: 0.7), value: model.playback.playing)
+            if look.disc {
+                DiscArt(url: song.artwork, spinning: model.playback.playing)
+                    .matchedGeometryEffect(id: "art", in: space)
+                    .shadow(color: .black.opacity(0.5), radius: 26, y: 16)
+            } else {
+                Artwork(url: song.artwork, radius: 14)
+                    .matchedGeometryEffect(id: "art", in: space)
+                    .shadow(color: .black.opacity(0.5), radius: 26, y: 16)
+                    .scaleEffect(model.playback.playing || model.playback.loading ? 1 : 0.82)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.7), value: model.playback.playing)
+            }
             Spacer(minLength: 16)
             titles(song).transition(.opacity)
         case .lyrics:

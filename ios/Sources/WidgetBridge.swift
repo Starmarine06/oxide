@@ -28,6 +28,14 @@ enum WidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    static func colours(_ colours: [Int]?) {
+        var snapshot = WidgetStore.load()
+        guard snapshot.colours != colours else { return }
+        snapshot.colours = colours
+        WidgetStore.save(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     static func picks(_ songs: [Song]) {
         let list = Array(songs.prefix(8))
         var snapshot = WidgetStore.load()

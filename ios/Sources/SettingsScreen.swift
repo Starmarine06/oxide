@@ -83,6 +83,8 @@ struct AppearanceScreen: View {
 
     var body: some View {
         List {
+            layout
+            scenery
             presets
             preview
             sliders
@@ -95,6 +97,47 @@ struct AppearanceScreen: View {
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var layout: some View {
+        Section("Layout") {
+            Picker("Home", selection: $look.home) {
+                ForEach(HomeStyle.allCases) { Text($0.name).tag($0) }
+            }
+            Toggle("Disc in the player", isOn: $look.disc)
+        }
+    }
+
+    private var scenery: some View {
+        Section {
+            Picker("Background", selection: $look.scenery) {
+                ForEach(Scenery.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if look.scenery == .colours {
+                ColorPicker("Top colour", selection: colour($look.top), supportsOpacity: false)
+                ColorPicker("Bottom colour", selection: colour($look.bottom), supportsOpacity: false)
+                HStack {
+                    ForEach(Array(Look.gradients.enumerated()), id: \.offset) { _, pair in
+                        Button { (look.top, look.bottom) = pair } label: {
+                            Circle()
+                                .fill(LinearGradient(colors: [Color(hex: pair.0), Color(hex: pair.1)], startPoint: .top, endPoint: .bottom))
+                                .frame(width: 34, height: 34)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        } header: {
+            Text("Background")
+        } footer: {
+            Text("Your colours also go on the widgets.")
+        }
+    }
+
+    private func colour(_ value: Binding<Int>) -> Binding<Color> {
+        Binding(get: { Color(hex: value.wrappedValue) }, set: { value.wrappedValue = $0.hex })
     }
 
     private var presets: some View {
@@ -151,6 +194,7 @@ struct AppearanceScreen: View {
                 }
             }
             .padding(.vertical, 4)
+            ColorPicker("Any other colour", selection: colour($look.accentValue), supportsOpacity: false)
             Picker("Theme", selection: $look.theme) {
                 Text("Automatic").tag(0)
                 Text("Light").tag(1)

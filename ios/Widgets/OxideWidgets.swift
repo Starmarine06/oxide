@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct OxideEntry: TimelineEntry {
@@ -43,10 +44,11 @@ private struct Backdrop: View {
     let art: String?
 
     var body: some View {
+        let chosen = WidgetStore.load().colours.flatMap { $0.count == 2 ? $0 : nil }
         ZStack {
-            LinearGradient(colors: [Color(red: 0.24, green: 0.10, blue: 0.09), Color(red: 0.07, green: 0.05, blue: 0.07)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let art, let image = WidgetStore.image(art) {
+            LinearGradient(colors: chosen?.map(rgb) ?? fromCover, startPoint: .topLeading, endPoint: .bottomTrailing)
+            // Picked colours show as they are; otherwise the small widget fills itself with the cover.
+            if chosen == nil, let art, let image = WidgetStore.image(art) {
                 Color.clear
                     .overlay { Image(uiImage: image).resizable().scaledToFill() }
                     .clipped()
@@ -54,6 +56,31 @@ private struct Backdrop: View {
             }
         }
     }
+}
+
+private func rgb(_ hex: Int) -> Color {
+    Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+}
+
+/// The current cover's average colour, fading to near black.
+private var fromCover: [Color] {
+    let dark = Color(red: 0.07, green: 0.05, blue: 0.07)
+    guard let id = WidgetStore.load().now?.id, let image = WidgetStore.image(id) else {
+        return [Color(red: 0.42, green: 0.14, blue: 0.24), dark]
+    }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.preferredRange = .standard
+    // Drawn into one pixel, a picture averages itself.
+    let dot = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
+        image.draw(in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+    guard let data = dot.cgImage?.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return [dark, dark] }
+    var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+    // The bytes come blue first on iPhone.
+    UIColor(red: CGFloat(bytes[2]) / 255, green: CGFloat(bytes[1]) / 255, blue: CGFloat(bytes[0]) / 255, alpha: 1)
+        .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+    return [Color(hue: Double(hue), saturation: Double(min(saturation * 1.3, 1)), brightness: 0.45), dark]
 }
 
 private struct Surface: ViewModifier {
@@ -160,24 +187,30 @@ private struct LockButton: View {
 private struct LockDial: View {
     let snapshot: WidgetStore.Snapshot
 
+    /// A small record, with the song's progress round its edge and play or pause on its label.
     private var dial: some View {
-        let symbol = snapshot.playing ? "pause.fill" : "play.fill"
-        return ZStack {
+        ZStack {
             AccessoryWidgetBackground()
+            ForEach([8, 12, 16], id: \.self) { inset in
+                Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 1).padding(CGFloat(inset))
+            }
             if let span = snapshot.span {
-                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }) {
-                    Image(systemName: symbol).font(.title3)
-                }
-                .progressViewStyle(.circular)
+                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                    .progressViewStyle(.circular)
             } else {
                 let total = max(snapshot.duration ?? 0, 1)
-                Gauge(value: min(max(snapshot.position ?? 0, 0), total), in: 0...total) {
-                    EmptyView()
-                } currentValueLabel: {
-                    Image(systemName: symbol)
-                }
-                .gaugeStyle(.accessoryCircularCapacity)
+                Gauge(value: min(max(snapshot.position ?? 0, 0), total), in: 0...total) { EmptyView() }
+                    .gaugeStyle(.accessoryCircularCapacity)
             }
+            ZStack {
+                Circle().fill(Color.white)
+                // Cut out of the label, so it shows in the one colour the lock screen allows.
+                Image(systemName: snapshot.playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 11, weight: .black))
+                    .blendMode(.destinationOut)
+            }
+            .compositingGroup()
+            .frame(width: 26, height: 26)
         }
     }
 
