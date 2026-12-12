@@ -18,7 +18,7 @@ jobs:
       - run: cd oxide-jam-android && cargo rustc --lib --release --target aarch64-apple-ios --crate-type staticlib
       - run: brew install xcodegen
       - run: cd ios && xcodegen generate
-      - run: cd ios && xcodebuild -project Oxide.xcodeproj -scheme Oxide -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: cd ios && xcodebuild -project Oxide.xcodeproj -scheme Oxide -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build
       # The widgets and the app share a group, and the entitlement has to be in the build for the sideloader to see it.
       - run: |
           cd ios
