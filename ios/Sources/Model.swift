@@ -30,6 +30,7 @@ final class Model: NSObject, ObservableObject, ChangeListener {
             self.pending = false
             // A locked phone stops downloads, so the screen stays on while any are running.
             UIApplication.shared.isIdleTimerDisabled = self.playback.hasDownloads
+            PlayLog.shared.note(self.playback.current)
             self.objectWillChange.send()
         }
     }

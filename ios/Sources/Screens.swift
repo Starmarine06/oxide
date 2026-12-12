@@ -228,6 +228,8 @@ struct HomeScreen: View {
                     SpeedDial(songs: pool)
                     QuickPicks(songs: Array(quickPicks(from: load?.page, fallback: pool).prefix(8)))
                 }
+                MoodCard()
+                OnThisDayShelf()
                 if !recent.isEmpty {
                     ShelfRow(title: "Recently Played", items: recent)
                 }
