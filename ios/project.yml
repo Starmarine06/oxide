@@ -48,6 +48,7 @@ targets:
     sources:
       - Widgets
       - Sources/WidgetData.swift
+      - Sources/WidgetIntents.swift
     entitlements:
       path: OxideWidgets.entitlements
       properties:

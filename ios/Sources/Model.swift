@@ -5,6 +5,9 @@ import UIKit
 
 /// The shared Kotlin core, announced to SwiftUI whenever something in it changes.
 final class Model: NSObject, ObservableObject, ChangeListener {
+    /// One for the whole process: a widget button can start the app with no window.
+    static let shared = Model()
+
     private(set) var core: Core!
     private var pending = false
 
@@ -38,6 +41,7 @@ final class Model: NSObject, ObservableObject, ChangeListener {
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             guard let self else { return }
             PlayLog.shared.tick(playing: self.playback.playing, seconds: 3)
+            self.updateWidgets()
         }
     }
 
@@ -76,9 +80,30 @@ final class Model: NSObject, ObservableObject, ChangeListener {
             // A locked phone stops downloads, so the screen stays on while any are running.
             UIApplication.shared.isIdleTimerDisabled = self.playback.hasDownloads
             PlayLog.shared.note(self.playback.current)
-            WidgetBridge.update(now: self.playback.current, playing: self.playback.playing)
+            self.updateWidgets()
             self.objectWillChange.send()
         }
+    }
+
+    private func updateWidgets() {
+        // Half way through loading, the position and state still belong to the last song.
+        guard !playback.loading else { return }
+        WidgetBridge.update(now: playback.current, playing: playback.playing,
+                            position: playback.position, duration: playback.duration)
+    }
+
+    /// A button on a widget. Waits for the player, so the app is not suspended half way.
+    @MainActor func press(_ action: String) async {
+        switch action {
+        case "next": playback.onNext()
+        case "previous": playback.onPrevious()
+        default: playback.toggle()
+        }
+        for _ in 0..<40 {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if !playback.loading { break }
+        }
+        updateWidgets()
     }
 
     /// For edits that a list has to show at once.

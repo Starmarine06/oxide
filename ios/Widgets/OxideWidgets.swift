@@ -6,29 +6,57 @@ struct OxideEntry: TimelineEntry {
     let snapshot: WidgetStore.Snapshot
 }
 
-/// The app reloads the widgets whenever something changes, so one entry is enough.
+/// The app reloads the widgets whenever something changes.
 struct OxideProvider: TimelineProvider {
-    func placeholder(in context: Context) -> OxideEntry {
+    private var sample: OxideEntry {
         let song = WidgetStore.Entry(id: "", title: "Song title", artist: "Artist")
-        return OxideEntry(date: Date(), snapshot: WidgetStore.Snapshot(now: song, playing: true, picks: []))
+        return OxideEntry(date: Date(), snapshot: WidgetStore.Snapshot(now: song, picks: Array(repeating: song, count: 8)))
     }
 
+    func placeholder(in context: Context) -> OxideEntry { sample }
+
     func getSnapshot(in context: Context, completion: @escaping (OxideEntry) -> Void) {
-        completion(OxideEntry(date: Date(), snapshot: WidgetStore.load()))
+        let snapshot = WidgetStore.load()
+        // The widget gallery should not look empty before the first song.
+        completion(context.isPreview && snapshot.now == nil ? sample : OxideEntry(date: Date(), snapshot: snapshot))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<OxideEntry>) -> Void) {
-        completion(Timeline(entries: [OxideEntry(date: Date(), snapshot: WidgetStore.load())], policy: .never))
+        var snapshot = WidgetStore.load()
+        var entries = [OxideEntry(date: Date(), snapshot: snapshot)]
+        // If the app is closed mid-song it cannot say so, so stop claiming to play when the song ends.
+        if let end = snapshot.span?.upperBound {
+            snapshot.playing = false
+            snapshot.position = snapshot.duration
+            entries.append(OxideEntry(date: max(end.addingTimeInterval(5), Date()), snapshot: snapshot))
+        }
+        completion(Timeline(entries: entries, policy: .never))
     }
 }
 
-private let backdrop = LinearGradient(
-    colors: [Color(red: 0.95, green: 0.40, blue: 0.15), Color(red: 0.35, green: 0.08, blue: 0.20)],
-    startPoint: .topLeading, endPoint: .bottomTrailing
-)
+private let accent = Color(red: 0.95, green: 0.40, blue: 0.15)
 
-private struct Backdrop: ViewModifier {
+/// The cover, dimmed enough to read on, or a plain gradient without one.
+private struct Backdrop: View {
+    let art: String?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.24, green: 0.10, blue: 0.09), Color(red: 0.07, green: 0.05, blue: 0.07)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let art, let image = WidgetStore.image(art) {
+                Color.clear
+                    .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                    .clipped()
+                LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+    }
+}
+
+private struct Surface: ViewModifier {
     @Environment(\.widgetFamily) private var family
+    let art: String?
 
     private var onLockScreen: Bool {
         family == .accessoryRectangular || family == .accessoryCircular || family == .accessoryInline
@@ -36,37 +64,75 @@ private struct Backdrop: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            if onLockScreen {
-                content.containerBackground(for: .widget) { Color.clear }
-            } else {
-                content.containerBackground(for: .widget) { backdrop }
+            content.containerBackground(for: .widget) {
+                if onLockScreen { Color.clear } else { Backdrop(art: art) }
             }
         } else if onLockScreen {
             content
         } else {
-            content.background(backdrop)
+            content.padding(14).background(Backdrop(art: art))
         }
     }
 }
 
 private extension View {
-    func widgetBackground() -> some View { modifier(Backdrop()) }
+    func surface(art: String? = nil) -> some View { modifier(Surface(art: art)) }
 }
 
 private struct Cover: View {
     let id: String
+    var corner: CGFloat = 10
 
     var body: some View {
-        Color.white.opacity(0.15)
+        Color.white.opacity(0.14)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image = WidgetStore.image(id) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Image(systemName: "music.note").font(.title).foregroundStyle(.white.opacity(0.7))
+                    Image(systemName: "music.note").foregroundStyle(.white.opacity(0.7))
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+/// Play, pause and skip. Widgets got buttons in iOS 17; before that a tap just opens the app.
+private struct ControlButton: View {
+    let action: String
+    let symbol: String
+    var size: CGFloat = 32
+    var filled = false
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: PlayerButtonIntent(action)) {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.45, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(Circle().fill(filled ? accent : Color.white.opacity(0.16)))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The system moves this along by itself, which is the only motion a widget is allowed.
+private struct SongProgress: View {
+    let snapshot: WidgetStore.Snapshot
+
+    var body: some View {
+        Group {
+            if let span = snapshot.span {
+                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+            } else {
+                let total = max(snapshot.duration ?? 0, 1)
+                ProgressView(value: min(max(snapshot.position ?? 0, 0), total), total: total)
+            }
+        }
+        .progressViewStyle(.linear)
+        .tint(accent)
     }
 }
 
@@ -74,59 +140,91 @@ struct NowPlayingView: View {
     @Environment(\.widgetFamily) private var family
     let entry: OxideEntry
 
+    private var snapshot: WidgetStore.Snapshot { entry.snapshot }
+    private var playSymbol: String { snapshot.playing ? "pause.fill" : "play.fill" }
+
     var body: some View {
-        let snapshot = entry.snapshot
-        Group {
-            if family == .accessoryCircular {
+        content
+            .foregroundStyle(.white)
+            .widgetURL(URL(string: "oxide://open"))
+            .surface(art: family == .systemSmall ? snapshot.now?.id : nil)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch family {
+        case .accessoryCircular:
+            if let span = snapshot.span {
+                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }) {
+                    Image(systemName: "music.note")
+                }
+                .progressViewStyle(.circular)
+            } else {
                 ZStack {
                     AccessoryWidgetBackground()
-                    Image(systemName: snapshot.playing ? "waveform" : "play.fill").font(.title2)
+                    Image(systemName: "play.fill").font(.title2)
                 }
-            } else if family == .accessoryInline {
+            }
+        case .accessoryInline:
+            Label(snapshot.now.map { "\($0.title) · \($0.artist)" } ?? "Open Oxide", systemImage: "music.note")
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(snapshot.now?.title ?? "Open Oxide to start").font(.headline).lineLimit(1)
                 if let now = snapshot.now {
-                    Label("\(now.title) · \(now.artist)", systemImage: "music.note")
-                } else {
-                    Label("Open Oxide", systemImage: "music.note")
+                    Text(now.artist).font(.caption).lineLimit(1)
+                    SongProgress(snapshot: snapshot)
                 }
-            } else if family == .accessoryRectangular {
-                VStack(alignment: .leading, spacing: 1) {
-                    Label(snapshot.playing ? "Playing" : "Oxide", systemImage: snapshot.playing ? "waveform" : "music.note")
-                        .font(.caption2.weight(.semibold))
-                    Text(snapshot.now?.title ?? "Open Oxide to start").font(.headline).lineLimit(1)
-                    if let now = snapshot.now { Text(now.artist).font(.caption).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .systemSmall:
+            if let now = snapshot.now {
+                VStack(alignment: .leading, spacing: 3) {
+                    Spacer(minLength: 0)
+                    Text(now.title).font(.subheadline.weight(.bold)).lineLimit(2)
+                    Text(now.artist).font(.caption2).opacity(0.75).lineLimit(1)
+                    HStack(spacing: 8) {
+                        SongProgress(snapshot: snapshot)
+                        ControlButton(action: "toggle", symbol: playSymbol, filled: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            } else if let now = snapshot.now {
-                if family == .systemSmall {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Cover(id: now.id)
-                        Text(now.title).font(.footnote.weight(.semibold)).lineLimit(1)
-                        Text(now.artist).font(.caption2).opacity(0.8).lineLimit(1)
-                    }
-                } else {
-                    HStack(spacing: 14) {
-                        Cover(id: now.id)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(snapshot.playing ? "Playing" : "Paused", systemImage: snapshot.playing ? "waveform" : "pause.fill")
-                                .font(.caption.weight(.semibold)).opacity(0.85)
-                            Text(now.title).font(.headline).lineLimit(2)
-                            Text(now.artist).font(.subheadline).opacity(0.8).lineLimit(1)
+            } else {
+                NothingYet()
+            }
+        default:
+            if let now = snapshot.now {
+                HStack(spacing: 14) {
+                    Cover(id: now.id, corner: 14)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(now.title).font(.headline).lineLimit(1)
+                        Text(now.artist).font(.subheadline).opacity(0.7).lineLimit(1)
+                        Spacer(minLength: 4)
+                        SongProgress(snapshot: snapshot)
+                        Spacer(minLength: 4)
+                        HStack(spacing: 0) {
+                            ControlButton(action: "previous", symbol: "backward.fill")
                             Spacer(minLength: 0)
+                            ControlButton(action: "toggle", symbol: playSymbol, size: 40, filled: true)
+                            Spacer(minLength: 0)
+                            ControlButton(action: "next", symbol: "forward.fill")
                         }
-                        Spacer(minLength: 0)
                     }
                 }
             } else {
-                VStack(spacing: 6) {
-                    Image(systemName: "play.circle.fill").font(.largeTitle)
-                    Text("Open Oxide to start").font(.footnote.weight(.semibold))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                NothingYet()
             }
         }
-        .foregroundStyle(.white)
-        .widgetURL(URL(string: "oxide://open"))
-        .widgetBackground()
+    }
+}
+
+private struct NothingYet: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(accent)
+            Text(WidgetStore.reachable ? "Play something in Oxide" : "Reinstall Oxide and keep its app extensions")
+                .font(.footnote.weight(.semibold))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -134,45 +232,63 @@ struct QuickPicksView: View {
     @Environment(\.widgetFamily) private var family
     let entry: OxideEntry
 
+    private func link(_ pick: WidgetStore.Entry) -> URL {
+        URL(string: "oxide://play/\(pick.id)") ?? URL(string: "oxide://open")!
+    }
+
     var body: some View {
-        let picks = Array(entry.snapshot.picks.prefix(family == .systemLarge ? 8 : 4))
-        Group {
-            if family == .accessoryRectangular {
-                VStack(alignment: .leading, spacing: 1) {
-                    Label("Play something", systemImage: "play.circle.fill").font(.caption2.weight(.semibold))
-                    Text(picks.first?.title ?? "Open Oxide").font(.headline).lineLimit(1)
-                    if let first = picks.first { Text(first.artist).font(.caption).lineLimit(1) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .widgetURL(picks.first.flatMap { URL(string: "oxide://play/\($0.id)") })
-            } else if picks.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "sparkles").font(.largeTitle)
-                    Text("Open Oxide to load your picks").font(.footnote.weight(.semibold))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Quick picks").font(.headline)
-                    let rows = family == .systemLarge ? [Array(picks.prefix(4)), Array(picks.dropFirst(4))] : [picks]
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(alignment: .top, spacing: 10) {
-                            ForEach(Array(row.enumerated()), id: \.offset) { _, pick in
-                                Link(destination: URL(string: "oxide://play/\(pick.id)") ?? URL(string: "oxide://open")!) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Cover(id: pick.id)
-                                        Text(pick.title).font(.caption2.weight(.semibold)).lineLimit(1)
-                                    }
-                                }
+        content
+            .foregroundStyle(.white)
+            .surface()
+    }
+
+    @ViewBuilder private var content: some View {
+        let picks = entry.snapshot.picks
+        if family == .accessoryRectangular {
+            VStack(alignment: .leading, spacing: 1) {
+                Label("Play something", systemImage: "play.circle.fill").font(.caption2.weight(.semibold))
+                Text(picks.first?.title ?? "Open Oxide").font(.headline).lineLimit(1)
+                if let first = picks.first { Text(first.artist).font(.caption).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .widgetURL(picks.first.map(link))
+        } else if picks.isEmpty {
+            NothingYet()
+        } else if family == .systemMedium {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Quick picks").font(.subheadline.weight(.bold))
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(picks.prefix(4).enumerated()), id: \.offset) { _, pick in
+                        Link(destination: link(pick)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Cover(id: pick.id)
+                                Text(pick.title).font(.caption2.weight(.semibold)).lineLimit(1)
                             }
                         }
                     }
-                    if family == .systemLarge { Spacer(minLength: 0) }
                 }
             }
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Quick picks").font(.headline)
+                ForEach(Array(picks.prefix(6).enumerated()), id: \.offset) { _, pick in
+                    Link(destination: link(pick)) {
+                        HStack(spacing: 10) {
+                            Cover(id: pick.id, corner: 7)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(pick.title).font(.footnote.weight(.semibold)).lineLimit(1)
+                                Text(pick.artist).font(.caption2).opacity(0.7).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "play.fill").font(.caption).foregroundStyle(accent)
+                        }
+                        .frame(maxHeight: 38)
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
         }
-        .foregroundStyle(.white)
-        .widgetBackground()
     }
 }
 
@@ -182,7 +298,7 @@ struct NowPlayingWidget: Widget {
             NowPlayingView(entry: entry)
         }
         .configurationDisplayName("Now Playing")
-        .description("What is playing. Tap to open the player.")
+        .description("The current song, with play and skip.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -198,76 +314,10 @@ struct QuickPicksWidget: Widget {
     }
 }
 
-/// Bars that move while music plays. A widget cannot listen to the sound or animate on its own,
-/// so these come from a run of timeline entries a few seconds apart.
-struct BarsEntry: TimelineEntry {
-    let date: Date
-    let snapshot: WidgetStore.Snapshot
-}
-
-struct BarsProvider: TimelineProvider {
-    func placeholder(in context: Context) -> BarsEntry {
-        BarsEntry(date: Date(), snapshot: WidgetStore.Snapshot(now: nil, playing: true, picks: []))
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (BarsEntry) -> Void) {
-        completion(BarsEntry(date: Date(), snapshot: WidgetStore.load()))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<BarsEntry>) -> Void) {
-        let snapshot = WidgetStore.load()
-        let start = Date()
-        let steps = snapshot.playing ? 60 : 1
-        let entries = (0..<steps).map { BarsEntry(date: start.addingTimeInterval(Double($0) * 5), snapshot: snapshot) }
-        completion(Timeline(entries: entries, policy: .atEnd))
-    }
-}
-
-struct BarsView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: BarsEntry
-
-    private func height(_ index: Int) -> CGFloat {
-        guard entry.snapshot.playing else { return 0.12 }
-        let t = entry.date.timeIntervalSince1970
-        let wave = sin(Double(index) * 1.9 + t * 0.9) * cos(Double(index) * 0.7 - t * 0.5)
-        return CGFloat(0.2 + abs(wave) * 0.8)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { space in
-                HStack(alignment: .bottom, spacing: 4) {
-                    ForEach(0..<9, id: \.self) { index in
-                        Capsule().frame(height: max(4, space.size.height * height(index)))
-                    }
-                }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-            Text(entry.snapshot.now?.title ?? "Oxide").font(.caption2.weight(.semibold)).lineLimit(1)
-        }
-        .foregroundStyle(.white)
-        .widgetURL(URL(string: "oxide://open"))
-        .widgetBackground()
-    }
-}
-
-struct VisualizerWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Visualizer", provider: BarsProvider()) { entry in
-            BarsView(entry: entry)
-        }
-        .configurationDisplayName("Visualizer")
-        .description("Moving bars while music plays.")
-        .supportedFamilies([.systemSmall, .accessoryRectangular])
-    }
-}
-
 @main
 struct OxideWidgets: WidgetBundle {
     var body: some Widget {
         NowPlayingWidget()
         QuickPicksWidget()
-        VisualizerWidget()
     }
 }
