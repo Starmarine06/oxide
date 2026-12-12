@@ -217,8 +217,12 @@ internal class YouTube(private val http: HttpClient = HttpClient(), private val 
             put("videoId", videoId)
             put("playlistId", "RDAMVM$videoId")
         }
-        return panel(json)
+        // Each song also lists its video twin under another id; keep one of the two.
+        return panel(json).distinctBy { sameSong(it) }
     }
+
+    internal fun sameSong(song: Song) =
+        song.title.lowercase().filter { it.isLetterOrDigit() } + "|" + song.artist.lowercase().filter { it.isLetterOrDigit() }
 
     private fun panel(json: JsonObject): List<Song> =
         json.all("playlistPanelVideoRenderer").mapNotNull { item ->

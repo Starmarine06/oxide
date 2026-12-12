@@ -93,7 +93,8 @@ class Playback internal constructor(
         playAll(listOf(song), 0)
         radioJob = scope.launch {
             attempt {
-                val more = youtube.radio(song.id).filter { it.id != song.id }
+                val heard = (queue + song).map { youtube.sameSong(it) }.toSet()
+                val more = youtube.radio(song.id).filter { it.id != song.id && youtube.sameSong(it) !in heard }
                 queue = queue + more.filter { new -> queue.none { it.id == new.id } }
                 remember()
             }
