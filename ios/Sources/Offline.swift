@@ -24,7 +24,6 @@ struct OfflineHome: View {
             .padding(.vertical, 12)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
-            RecapEntry().listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
             if songs.isEmpty {
                 Text("No downloads yet. Download songs while you are online and they will play here.")
                     .foregroundStyle(.secondary).listRowSeparator(.hidden)
