@@ -13,6 +13,11 @@ struct SettingsScreen: View {
                 Section("Look") {
                     NavigationLink(value: "appearance") { row("Appearance", look.preset.name) }
                 }
+                Section {
+                    Toggle("Offline mode", isOn: Binding(get: { model.manualOffline }, set: { model.setOffline($0) }))
+                } footer: {
+                    Text("Plays only the songs you downloaded and fetches nothing else.")
+                }
                 Section("Playback") { sleepTimer }
                 Section("On this iPhone") {
                     row("Downloaded songs", "\(model.library.data.downloads.count)")

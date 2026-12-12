@@ -64,6 +64,16 @@ class Playback internal constructor(
     var downloading by observed(emptySet<String>())
         private set
 
+    /** The listener chose offline mode: only downloaded songs are played. */
+    var offlineMode = false
+
+    private var failedLoad = false
+    private var lastPosition = -1.0
+    private var stuckTicks = 0
+
+    /** Playing, but the sound has not moved for a few seconds. */
+    private val stuck: Boolean get() = stuckTicks >= 6
+
     /** Takes the song when this phone is a guest in a Jam. */
     internal var guestAdd: ((Song) -> Boolean)? = null
 
@@ -95,6 +105,15 @@ class Playback internal constructor(
     private fun autoplay(song: Song) {
         if (guestAdd != null || radioJob?.isActive == true) return
         radioJob = scope.launch {
+            if (offlineMode) {
+                val heard = queue.map { it.id }.toSet()
+                val own = library.data.downloads.filter { it.id !in heard }.shuffled()
+                if (own.isNotEmpty()) {
+                    queue = queue + own
+                    remember()
+                }
+                return@launch
+            }
             for (tryNo in 1..2) {
                 try {
                     val heard = queue.map { youtube.sameSong(it) }.toSet()
@@ -188,11 +207,27 @@ class Playback internal constructor(
         remember()
     }
 
-    fun select(target: Int) {
+    fun select(target: Int) = open(target, 0.0)
+
+    /** Loads the current song again where it stopped. For when the connection came back. */
+    fun refresh() {
+        if (current == null) return
+        open(index, position)
+    }
+
+    /** The connection is back: carries on from where a failed or stalled song stopped. */
+    fun recover() {
+        if (!loaded || current == null || loading) return
+        if (failedLoad || stuck) refresh() else if (playing) audio.play()
+    }
+
+    private fun open(target: Int, from: Double) {
         val song = queue.getOrNull(target) ?: return
         advancedByItself = false
+        failedLoad = false
+        stuckTicks = 0
         index = target
-        position = 0.0
+        position = from
         duration = song.duration
         loading = true
         loaded = true
@@ -208,16 +243,19 @@ class Playback internal constructor(
                     // The queued copy may not know the length; the download record does.
                     val seconds = library.data.downloads.find { it.id == song.id }?.duration ?: song.duration
                     audio.load(file, "", song.title, song.artist, song.artwork, seconds)
-                    library.played(song.copy(duration = seconds))
+                    if (from > 0) audio.seek(from)
+                    if (from == 0.0) library.played(song.copy(duration = seconds))
                 } else {
                     val stream = youtube.stream(song.id)
                     val seconds = seconds(stream.url).takeIf { it > 0 } ?: song.duration
                     val known = song.copy(duration = seconds)
                     queue = queue.map { if (it.id == song.id) known else it }
                     audio.load(stream.url, stream.userAgent, song.title, song.artist, song.artwork, seconds)
-                    library.played(known)
+                    if (from > 0) audio.seek(from)
+                    if (from == 0.0) library.played(known)
                 }
             }
+            failedLoad = message != null
             loading = false
         }
     }
@@ -244,6 +282,7 @@ class Playback internal constructor(
     fun toggle() {
         when {
             !loaded -> select(index)
+            failedLoad || stuck -> refresh()
             playing -> audio.pause()
             else -> audio.play()
         }
@@ -320,7 +359,14 @@ class Playback internal constructor(
     }
 
     override fun onNext() {
-        if (index + 1 < queue.size) select(index + 1) else if (repeatMode == Repeat.ALL) select(0)
+        nextIndex()?.let { select(it) }
+    }
+
+    /** The song after this one; offline, the next one that is on the phone. */
+    private fun nextIndex(): Int? {
+        val usable = { i: Int -> !offlineMode || device.downloaded(queue[i].id) != null }
+        (index + 1 until queue.size).firstOrNull(usable)?.let { return it }
+        return if (repeatMode == Repeat.ALL) queue.indices.firstOrNull(usable) else null
     }
 
     /** Restarts the song unless it has only just begun. */
@@ -342,11 +388,14 @@ class Playback internal constructor(
         if (playing) pausedByPhone = false
         // While a song is loading the player is empty and has nothing to say about it.
         if (loading) return
+        stuckTicks = if (playing && position == lastPosition) stuckTicks + 1 else 0
+        lastPosition = position
         this.position = position
         if (duration > 0) this.duration = duration
     }
 
     override fun onError(message: String) {
+        failedLoad = true
         this.message = message
     }
 

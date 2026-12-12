@@ -1,3 +1,4 @@
+import Network
 import Shared
 import SwiftUI
 import UIKit
@@ -9,12 +10,56 @@ final class Model: NSObject, ObservableObject, ChangeListener {
 
     @Published var showPlayer = false
     @Published var showSettings = false
+    /// False while the phone has no connection.
+    @Published var online = true
+    /// The listener chose offline mode: only downloaded songs.
+    @Published var manualOffline = false
+    private let monitor = NWPathMonitor()
+
+    var offline: Bool { manualOffline || !online }
 
     override init() {
         super.init()
         core = MainKt.makeCore(audio: Player(), device: PhoneDevice(), jam: RustJam())
         core.listen(changes: self)
+        manualOffline = UserDefaults.standard.bool(forKey: "offlineMode")
+        playback.offlineMode = manualOffline
+        monitor.pathUpdateHandler = { [weak self] path in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let now = path.status == .satisfied
+                let wasOnline = self.online
+                self.online = now
+                // Back after a drop: carry on where the song stopped.
+                if now && !wasOnline { self.playback.recover() }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "oxide.network"))
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            PlayLog.shared.tick(playing: self.playback.playing, seconds: 3)
+        }
     }
+
+    func setOffline(_ on: Bool) {
+        manualOffline = on
+        UserDefaults.standard.set(on, forKey: "offlineMode")
+        playback.offlineMode = on
+    }
+
+    /// Without a connection every failure is just "Offline".
+    func friendly(_ text: String) -> String {
+        if offline { return "Offline" }
+        let low = text.lowercased()
+        for word in ["offline", "internet connection", "network connection", "network is", "timed out", "could not connect", "connection was lost", "not connected", "cannot find host", "cannot connect"]
+        where low.contains(word) {
+            return "Offline"
+        }
+        return text
+    }
+
+    /// What the player says is wrong, if anything.
+    var notice: String? { playback.message.map(friendly) }
 
     var playback: Playback { core.playback }
     var library: Library { core.library }

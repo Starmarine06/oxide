@@ -221,6 +221,18 @@ struct HomeScreen: View {
     }
 
     var body: some View {
+        Group {
+            if model.offline {
+                OfflineHome()
+            } else {
+                content
+            }
+        }
+        .navigationTitle("Home")
+        .toolbar { AccountButton() }
+    }
+
+    private var content: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
                 let pool = homeSongs(model: model, page: load?.page)
@@ -228,6 +240,7 @@ struct HomeScreen: View {
                     SpeedDial(songs: pool)
                     QuickPicks(songs: Array(quickPicks(from: load?.page, fallback: pool).prefix(8)))
                 }
+                RecapEntry()
                 MoodCard()
                 OnThisDayShelf()
                 if !recent.isEmpty {
@@ -238,8 +251,6 @@ struct HomeScreen: View {
             .padding(.vertical, 8)
         }
         .barInset()
-        .navigationTitle("Home")
-        .toolbar { AccountButton() }
         .refreshable { load?.reload() }
         .task(id: model.account.signedIn) { load = model.core.home() }
     }
@@ -259,7 +270,7 @@ struct HomeScreen: View {
             }
         } else if let error = load?.error {
             VStack(spacing: 12) {
-                Text(error).foregroundStyle(.secondary)
+                Text(model.friendly(error)).foregroundStyle(.secondary)
                 Button("Try Again") { load?.reload() }.buttonStyle(.borderedProminent)
             }
             .frame(maxWidth: .infinity)
@@ -280,13 +291,16 @@ struct LibraryScreen: View {
                 link("Favourite Songs", "star", .liked)
                 link("Downloaded", "arrow.down.circle", .downloads)
                 link("Recently Played", "clock", .history)
+                RecapRow()
             }
             Section("Together") {
                 link("Oxide Jam", "person.2.wave.2", .jam)
                 link("Continue on Other Devices", "iphone.and.arrow.forward", .devices)
             }
             Section("YouTube Music") {
-                if model.account.signedIn {
+                if model.offline {
+                    Label("Offline", systemImage: "wifi.slash").foregroundStyle(.secondary)
+                } else if model.account.signedIn {
                     link("Liked Music", "heart", .online(browseId: "VLLM", title: "Liked Music"))
                     link("Your Playlists", "rectangle.stack", .online(browseId: "FEmusic_liked_playlists", title: "Your Playlists"))
                     link("Albums", "square.stack", .online(browseId: "FEmusic_liked_albums", title: "Albums"))
@@ -322,7 +336,9 @@ struct SearchScreen: View {
 
     var body: some View {
         Group {
-            if typing {
+            if model.offline {
+                OfflineSearch(query: query)
+            } else if typing {
                 results
             } else {
                 GenreGrid { query = $0 }
@@ -334,7 +350,7 @@ struct SearchScreen: View {
         .autocorrectionDisabled()
         .task(id: "\(filter)|\(query)") {
             let wanted = "\(filter)|\(query)"
-            guard wanted != searched else { return }
+            guard wanted != searched, !model.offline else { return }
             // Wait for the typing to pause.
             try? await Task.sleep(nanoseconds: 400_000_000)
             guard !Task.isCancelled else { return }
@@ -489,7 +505,7 @@ struct OnlineScreen: View {
             if let page = load?.page {
                 content(page)
             } else if let error = load?.error {
-                Text(error).foregroundStyle(.secondary)
+                Text(model.friendly(error)).foregroundStyle(.secondary)
                 Button("Try Again") { load?.reload() }
             } else {
                 ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)

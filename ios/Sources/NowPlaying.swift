@@ -25,7 +25,7 @@ struct MiniPlayer: View {
                     Artwork(url: song?.artwork, radius: 8, shines: false).frame(width: 38, height: 38)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(song?.title ?? "Not Playing").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        if let message = model.playback.message {
+                        if let message = model.notice {
                             Text(message).font(.caption2).foregroundStyle(.red).lineLimit(1)
                         }
                     }
@@ -139,7 +139,7 @@ struct NowPlaying: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title).font(.title3.bold()).lineLimit(1)
-                Text(model.playback.message ?? song.artist).font(.title3).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                Text(model.notice ?? song.artist).font(.title3).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
             }
             Spacer(minLength: 0)
             Button { model.account.toggleLike(song: song) } label: {

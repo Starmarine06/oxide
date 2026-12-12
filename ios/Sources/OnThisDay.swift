@@ -8,6 +8,8 @@ struct PlayEntry: Codable {
     let artist: String
     let artwork: String?
     let time: Double
+    /// Seconds actually listened. Plays saved before this existed have none.
+    var sec: Double? = nil
 }
 
 final class PlayLog {
@@ -34,6 +36,18 @@ final class PlayLog {
         entries.append(PlayEntry(id: song.id, title: song.title, artist: song.artist, artwork: song.artwork, time: Date().timeIntervalSince1970))
         if entries.count > 4000 { entries.removeFirst(entries.count - 4000) }
         if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: key) }
+    }
+
+    private var ticks = 0
+
+    /// Adds listening time to the song that is playing.
+    func tick(playing: Bool, seconds: Double) {
+        guard playing, let last, let end = entries.indices.last, entries[end].id == last else { return }
+        entries[end].sec = (entries[end].sec ?? 0) + seconds
+        ticks += 1
+        if ticks % 10 == 0, let data = try? JSONEncoder().encode(entries) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
     }
 
     /// Songs played on this day of an earlier month, newest first, with how long ago it was.
