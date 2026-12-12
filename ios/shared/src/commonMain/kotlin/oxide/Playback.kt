@@ -88,15 +88,27 @@ class Playback internal constructor(
         audio.listener = this
     }
 
-    /** Plays [song] now and queues songs like it. */
-    fun start(song: Song) {
-        playAll(listOf(song), 0)
+    /** Plays [song] now; songs like it follow on their own. */
+    fun start(song: Song) = playAll(listOf(song), 0)
+
+    /** Keeps music coming: when the queue is nearly used up, adds songs like [song]. */
+    private fun autoplay(song: Song) {
+        if (guestAdd != null || radioJob?.isActive == true) return
         radioJob = scope.launch {
-            attempt {
-                val heard = (queue + song).map { youtube.sameSong(it) }.toSet()
-                val more = youtube.radio(song.id).filter { it.id != song.id && youtube.sameSong(it) !in heard }
-                queue = queue + more.filter { new -> queue.none { it.id == new.id } }
-                remember()
+            for (tryNo in 1..2) {
+                try {
+                    val heard = queue.map { youtube.sameSong(it) }.toSet()
+                    val more = youtube.radio(song.id).filter { youtube.sameSong(it) !in heard }
+                    if (more.isNotEmpty()) {
+                        queue = queue + more.filter { new -> queue.none { it.id == new.id } }
+                        remember()
+                        return@launch
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    delay(1500)
+                }
             }
         }
     }
@@ -105,6 +117,7 @@ class Playback internal constructor(
     fun playAll(songs: List<Song>, from: Int = 0) {
         if (songs.isEmpty()) return
         radioJob?.cancel()
+        radioJob = null
         queue = songs
         select(from)
     }
@@ -185,6 +198,7 @@ class Playback internal constructor(
         loaded = true
         message = null
         remember()
+        if (target >= queue.size - 2) autoplay(song)
         audio.stop()
         loadJob?.cancel()
         loadJob = scope.launch {
