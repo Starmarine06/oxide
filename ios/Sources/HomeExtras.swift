@@ -75,29 +75,45 @@ struct SpeedDial: View {
     }
 }
 
-/// "Quick picks": a short list to start from, with Play all.
+/// YouTube Music's "Quick picks": columns of four songs that swipe sideways. Tapping one starts its radio.
 struct QuickPicks: View {
     @EnvironmentObject var model: Model
+    let title: String
     let songs: [Song]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Quick picks").font(.title2.bold())
-                Spacer()
-                Button {
-                    model.playback.playAll(songs: songs, from: 0)
-                } label: {
-                    Label("Play all", systemImage: "play.fill").font(.subheadline.weight(.semibold))
+        let pages: [[Song]] = stride(from: 0, to: songs.count, by: 4).map { Array(songs[$0..<min($0 + 4, songs.count)]) }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.title2.bold()).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 16) {
+                    ForEach(Array(pages.enumerated()), id: \.offset) { _, page in
+                        VStack(spacing: 8) {
+                            ForEach(Array(page.enumerated()), id: \.offset) { _, song in row(song) }
+                        }
+                        .frame(width: UIScreen.main.bounds.width - 70)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-            .padding(.horizontal, 20)
-            ForEach(Array(songs.enumerated()), id: \.element.key) { index, song in
-                SongRow(song: song) { model.playback.playAll(songs: songs, from: Int32(index)) }
-                    .padding(.horizontal, 20)
+                .padding(.horizontal, 20)
             }
         }
+        .onAppear { WidgetBridge.picks(songs) }
+        .onChange(of: songs.first?.key) { _ in WidgetBridge.picks(songs) }
+    }
+
+    private func row(_ song: Song) -> some View {
+        Button { model.playback.start(song: song) } label: {
+            HStack(spacing: 12) {
+                Artwork(url: song.artwork, radius: 6, shines: false).frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(song.artist).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu { SongActions(song: song) }
     }
 }

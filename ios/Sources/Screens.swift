@@ -241,7 +241,8 @@ struct HomeScreen: View {
                 let pool = homeSongs(model: model, page: load?.page)
                 if !pool.isEmpty {
                     SpeedDial(songs: pool)
-                    QuickPicks(songs: Array(quickPicks(from: load?.page, fallback: pool).prefix(8)))
+                    let picks = quickPicks(from: load?.page, fallback: pool)
+                    QuickPicks(title: picks.title, songs: Array(picks.songs.prefix(20)))
                 }
                 RecapEntry()
                 MoodCard()
@@ -259,11 +260,13 @@ struct HomeScreen: View {
     }
 
     /// YouTube's own "Quick picks" shelf if the feed has one, else the first shelf of songs.
-    private func quickPicks(from page: Page?, fallback: [Song]) -> [Song] {
+    private func quickPicks(from page: Page?, fallback: [Song]) -> (title: String, songs: [Song]) {
         let shelves = page?.shelves ?? []
         let named = shelves.first { $0.title.lowercased().contains("quick picks") }
-        let songs = (named ?? shelves.first { $0.items.contains { $0.song != nil } })?.items.compactMap { $0.song } ?? []
-        return songs.isEmpty ? fallback : songs
+        let shelf = named ?? shelves.first { !$0.items.isEmpty && $0.items.allSatisfy { $0.song != nil } }
+        let songs = shelf?.items.compactMap { $0.song } ?? []
+        if songs.isEmpty { return ("Picks for you", fallback) }
+        return (shelf?.title ?? "Quick picks", songs)
     }
 
     @ViewBuilder private var feed: some View {

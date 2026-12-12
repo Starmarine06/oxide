@@ -37,6 +37,9 @@ struct MiniPlayer: View {
             if song != nil { controls }
         }
         .padding(.horizontal, 12)
+        // Gaps in the bar belong to the bar, so a tap there does not reach the list underneath.
+        .contentShape(Rectangle())
+        .onTapGesture { if song != nil { model.showPlayer = true } }
     }
 
     @ViewBuilder private var controls: some View {

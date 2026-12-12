@@ -8,8 +8,13 @@ targets:
     deploymentTarget: "16.0"
     sources: [Sources, Assets.xcassets]
     dependencies:
+      - target: OxideWidgets
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
+    entitlements:
+      path: Oxide.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.oxide.spike]
     info:
       path: Info.plist
       properties:
@@ -36,3 +41,26 @@ targets:
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/../oxide-jam-android/target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/../oxide-jam-android/target/aarch64-apple-ios-sim/release
         OTHER_LDFLAGS: -framework Shared -loxide_jam_android
+  OxideWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - Widgets
+      - Sources/WidgetData.swift
+    entitlements:
+      path: OxideWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.oxide.spike]
+    info:
+      path: OxideWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Oxide
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.oxide.spike.widgets
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: "YES"

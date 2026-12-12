@@ -19,6 +19,12 @@ jobs:
       - run: brew install xcodegen
       - run: cd ios && xcodegen generate
       - run: cd ios && xcodebuild -project Oxide.xcodeproj -scheme Oxide -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      # The widgets and the app share a group, and the entitlement has to be in the build for the sideloader to see it.
+      - run: |
+          cd ios
+          app=build/Build/Products/Release-iphoneos/Oxide.app
+          codesign --force --sign - --entitlements OxideWidgets.entitlements "$app/PlugIns/OxideWidgets.appex"
+          codesign --force --sign - --entitlements Oxide.entitlements "$app"
       - run: cd ios && mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Oxide.app Payload/ && zip -qr Oxide.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
