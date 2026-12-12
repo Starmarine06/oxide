@@ -30,7 +30,9 @@ struct OxideProvider: TimelineProvider {
             snapshot.position = snapshot.duration
             entries.append(OxideEntry(date: max(end.addingTimeInterval(5), Date()), snapshot: snapshot))
         }
-        completion(Timeline(entries: entries, policy: .never))
+        // A widget that cannot see the app's folder has to fetch the covers itself.
+        let shown = [snapshot.now].compactMap { $0 } + snapshot.picks
+        WidgetStore.fetchPictures(shown) { _ in completion(Timeline(entries: entries, policy: .never)) }
     }
 }
 
@@ -220,9 +222,12 @@ private struct NothingYet: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(accent)
-            Text(WidgetStore.reachable ? "Play something in Oxide" : "Reinstall Oxide and keep its app extensions")
+            Text("Play something in Oxide")
                 .font(.footnote.weight(.semibold))
                 .multilineTextAlignment(.center)
+            Text(WidgetStore.diagnosis)
+                .font(.system(size: 9))
+                .opacity(0.5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
