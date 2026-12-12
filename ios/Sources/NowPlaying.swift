@@ -399,7 +399,7 @@ private struct LyricsList: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView(showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 24) {
+                LazyVStack(alignment: .center, spacing: 24) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                         text(index, line)
                     }
@@ -408,10 +408,10 @@ private struct LyricsList: View {
                 .padding(.vertical, 170)
                 .animation(spring, value: active)
             }
-            .onAppear { if active >= 0 { reader.scrollTo(active, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
+            .onAppear { if active >= 0 { reader.scrollTo(active, anchor: UnitPoint(x: 0.5, y: 0.4)) } }
             .onChange(of: active) { line in
                 if line >= 0 { withAnimation(.spring(response: 0.75, dampingFraction: 0.86)) {
-                    reader.scrollTo(line, anchor: UnitPoint(x: 0.5, y: 0.3))
+                    reader.scrollTo(line, anchor: UnitPoint(x: 0.5, y: 0.4))
                 } }
             }
         }
@@ -431,13 +431,58 @@ private struct LyricsList: View {
         let distance = Double(active >= 0 ? abs(index - active) : index + 1)
         return Text(line.text.isEmpty ? "♪" : line.text)
             .font(.system(size: 32, weight: .bold))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .scaleEffect(timed && !current ? 0.78 : 1, anchor: .leading)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .scaleEffect(timed && !current ? 0.78 : 1, anchor: .center)
             .opacity(!timed ? 0.9 : current ? 1 : max(0.22, 0.55 - distance * 0.08))
             .blur(radius: timed && !current ? min(distance * 0.9, 3.5) : 0)
             .contentShape(Rectangle())
             .onTapGesture { if timed { model.playback.seek(seconds: line.time) } }
+            .contextMenu {
+                Button { shareCard(line.text) } label: { Label("Share Lyric", systemImage: "square.and.arrow.up") }
+            }
             .id(index)
+    }
+
+    /// Turns a line into a picture to send, with the song's name under it.
+    @MainActor private func shareCard(_ text: String) {
+        guard let song = model.playback.current, !text.isEmpty else { return }
+        let renderer = ImageRenderer(content: LyricCard(text: text, title: song.title, artist: song.artist))
+        renderer.scale = 3
+        if let image = renderer.uiImage {
+            present(UIActivityViewController(activityItems: [image], applicationActivities: nil))
+        }
+    }
+}
+
+/// The picture made by Share Lyric.
+private struct LyricCard: View {
+    let text: String
+    let title: String
+    let artist: String
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Spacer(minLength: 0)
+            Text(text)
+                .font(.system(size: 44, weight: .bold))
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
+            Spacer(minLength: 0)
+            VStack(spacing: 4) {
+                Text(title).font(.headline)
+                Text(artist).font(.subheadline).opacity(0.8)
+                Text("Oxide").font(.caption.weight(.bold)).opacity(0.6).padding(.top, 10)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(48)
+        .frame(width: 600, height: 750)
+        .background(LinearGradient(
+            colors: [Color(red: 0.95, green: 0.40, blue: 0.15), Color(red: 0.35, green: 0.08, blue: 0.20)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        ))
     }
 }
 
