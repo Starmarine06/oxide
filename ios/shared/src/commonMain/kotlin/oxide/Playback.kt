@@ -77,6 +77,9 @@ class Playback internal constructor(
     /** Takes the song when this phone is a guest in a Jam. */
     internal var guestAdd: ((Song) -> Boolean)? = null
 
+    /** True while this phone follows someone else's Jam queue. */
+    internal var isGuest: () -> Boolean = { false }
+
     /** The current song followed the last one without anyone asking. */
     var advancedByItself = false
         private set
@@ -103,7 +106,7 @@ class Playback internal constructor(
 
     /** Keeps music coming: when the queue is nearly used up, adds songs like [song]. */
     private fun autoplay(song: Song) {
-        if (guestAdd != null || radioJob?.isActive == true) return
+        if (isGuest() || radioJob?.isActive == true) return
         radioJob = scope.launch {
             if (offlineMode) {
                 val heard = queue.map { it.id }.toSet()

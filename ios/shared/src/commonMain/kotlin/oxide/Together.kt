@@ -129,6 +129,7 @@ class Together internal constructor(
     init {
         bridge.listen(this)
         playback.guestAdd = ::addAsGuest
+        playback.isGuest = { jam.active && !jam.host }
         scope.launch {
             var ticks = 0
             while (true) {
