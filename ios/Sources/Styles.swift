@@ -1,6 +1,46 @@
 import Shared
 import SwiftUI
 
+/// Oxide's own loading mark, drawn like the logo: an orange ring round five sound-wave bars.
+/// The ring is swept round by a growing and shrinking arc while a ripple runs through the bars.
+struct OxideLoader: View {
+    var size: CGFloat = 28
+    @Environment(\.colorScheme) private var scheme
+
+    /// The logo's bars, tallest in the middle.
+    private let shape: [Double] = [0.29, 0.69, 0.87, 0.69, 0.29]
+
+    var body: some View {
+        let line = size * 0.094
+        let orange = LinearGradient(
+            colors: [Color(hex: 0xFF863D), Color(hex: 0xEE551E)], startPoint: .top, endPoint: .bottom
+        )
+        // Cream on dark screens, as in the logo; dark brown where the screen is light.
+        let bars = scheme == .dark ? Color(hex: 0xFFF1E4) : Color(hex: 0x2C170E)
+        TimelineView(.animation) { time in
+            let now = time.date.timeIntervalSinceReferenceDate
+            ZStack {
+                Circle().stroke(Color(hex: 0xFF863D).opacity(0.2), lineWidth: line)
+                Circle()
+                    .trim(from: 0, to: 0.3 + 0.5 * (0.5 + 0.5 * sin(now * 2.4)))
+                    .stroke(orange, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(now * 200 - 90))
+                HStack(spacing: size * 0.04) {
+                    ForEach(0..<5, id: \.self) { bar in
+                        let ripple = 0.55 + 0.45 * sin(now * 5.5 - Double(bar) * 0.9)
+                        Capsule()
+                            .fill(bars)
+                            .frame(width: size * 0.066, height: max(size * 0.066, size * 0.5 * CGFloat(shape[bar] * ripple)))
+                    }
+                }
+            }
+            .padding(line / 2)
+            .frame(width: size, height: size)
+        }
+        .accessibilityLabel("Loading")
+    }
+}
+
 /// The chosen background of the scrolling screens.
 struct ScreenBackground: View {
     @EnvironmentObject var model: Model

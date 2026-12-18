@@ -122,7 +122,7 @@ struct MoodCard: View {
                     waiting = true
                     model.core.search.run(query: chosen.query, filter: 0)
                 } label: {
-                    if waiting { ProgressView() } else { Label("Start", systemImage: "play.fill") }
+                    if waiting { OxideLoader(size: 16) } else { Label("Start", systemImage: "play.fill") }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(waiting)

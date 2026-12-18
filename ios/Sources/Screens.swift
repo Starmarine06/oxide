@@ -40,6 +40,8 @@ struct RootView: View {
                 SettingsScreen().environmentObject(model).environmentObject(look).tint(look.accent)
             }
             .tint(look.accent)
+            // The search keyboard must not follow the listener to another tab.
+            .onChange(of: tab) { _ in hideKeyboard() }
             .onAppear {
                 look.applyToWindows()
                 #if targetEnvironment(simulator)
@@ -330,7 +332,7 @@ struct HomeScreen: View {
             .frame(maxWidth: .infinity)
             .padding()
         } else {
-            ProgressView().frame(maxWidth: .infinity).padding(40)
+            OxideLoader(size: 36).frame(maxWidth: .infinity).padding(40)
         }
     }
 }
@@ -403,6 +405,9 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Artists, songs and more")
         .autocorrectionDisabled()
+        // Pressing Search puts the keyboard away, and so does scrolling the results.
+        .onSubmit(of: .search) { hideKeyboard() }
+        .scrollDismissesKeyboard(.immediately)
         .task(id: "\(filter)|\(query)") {
             let wanted = "\(filter)|\(query)"
             guard wanted != searched, !model.offline else { return }
@@ -425,11 +430,13 @@ struct SearchScreen: View {
             }
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
+            // Rows left to the list's own colour show up as a black band over the chosen background.
+            .listRowBackground(Color.clear)
             if search.busy {
-                ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                OxideLoader(size: 36).frame(maxWidth: .infinity).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             if let status = search.status {
-                Text(status).foregroundStyle(.secondary).listRowSeparator(.hidden)
+                Text(status).foregroundStyle(.secondary).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(Array(search.results.enumerated()), id: \.offset) { _, item in
                 result(item)
@@ -562,10 +569,10 @@ struct OnlineScreen: View {
             if let page = load?.page {
                 content(page)
             } else if let error = load?.error {
-                Text(model.friendly(error)).foregroundStyle(.secondary)
-                Button("Try Again") { load?.reload() }
+                Text(model.friendly(error)).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                Button("Try Again") { load?.reload() }.listRowBackground(Color.clear)
             } else {
-                ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                OxideLoader(size: 36).frame(maxWidth: .infinity).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)

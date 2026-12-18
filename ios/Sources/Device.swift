@@ -126,6 +126,11 @@ final class PhoneDevice: NSObject, Device {
     }
 }
 
+/// Puts the keyboard away, wherever it was opened.
+func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
 /// Puts a screen on top of whatever is showing.
 func present(_ screen: UIViewController) {
     let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first

@@ -16,6 +16,8 @@ struct AccessoryPlayer: View {
 struct MiniPlayer: View {
     @EnvironmentObject var model: Model
     var compact = false
+    /// How far a swipe has pulled the bar sideways.
+    @State private var pull: CGFloat = 0
 
     var body: some View {
         let song = model.playback.current
@@ -40,11 +42,32 @@ struct MiniPlayer: View {
         // Gaps in the bar belong to the bar, so a tap there does not reach the list underneath.
         .contentShape(Rectangle())
         .onTapGesture { if song != nil { model.showPlayer = true } }
+        .offset(x: pull)
+        // Swipe left for the next song, right for the one before.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onChanged { drag in
+                    guard song != nil, abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    pull = drag.translation.width / 4
+                }
+                .onEnded { drag in
+                    defer { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { pull = 0 } }
+                    guard song != nil, abs(drag.translation.width) > abs(drag.translation.height),
+                          abs(drag.translation.width) > 50 else { return }
+                    if drag.translation.width < 0 {
+                        model.playback.onNext()
+                    } else if model.playback.index > 0 {
+                        model.playback.select(target: model.playback.index - 1)
+                    } else {
+                        model.playback.seek(seconds: 0)
+                    }
+                }
+        )
     }
 
     @ViewBuilder private var controls: some View {
         if model.playback.loading {
-            ProgressView().frame(width: 32, height: 40)
+            OxideLoader(size: 22).frame(width: 32, height: 40)
         } else {
             Button { model.playback.toggle() } label: {
                 Image(systemName: model.playback.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 32, height: 40)
@@ -160,7 +183,7 @@ struct NowPlaying: View {
                 if !model.library.isDownloaded(song: song) { model.playback.download(song: song) }
             } label: {
                 if model.playback.isDownloading(song: song) {
-                    ProgressView().frame(width: 34, height: 34).surface(17)
+                    OxideLoader(size: 20).frame(width: 34, height: 34).surface(17)
                 } else {
                     circle(model.library.isDownloaded(song: song) ? "checkmark" : "arrow.down")
                 }
@@ -222,7 +245,7 @@ struct NowPlaying: View {
     private var playButton: some View {
         ZStack {
             if model.playback.loading {
-                ProgressView().controlSize(.large)
+                OxideLoader(size: 44)
             } else {
                 transport(model.playback.playing ? "pause.fill" : "play.fill", 42, "Play or pause") {
                     model.playback.toggle()
@@ -386,7 +409,7 @@ private struct LyricsPane: View {
         if let lines = load?.lines, !lines.isEmpty {
             LyricsList(lines: lines, active: active(lines))
         } else if load?.lines == nil {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            OxideLoader(size: 40).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             Text("No lyrics found").foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity, maxHeight: .infinity)
         }

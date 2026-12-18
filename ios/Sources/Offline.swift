@@ -63,14 +63,16 @@ struct OfflineSearch: View {
         }
         List {
             Label("Searching your downloads and cache", systemImage: "wifi.slash")
-                .font(.subheadline).foregroundStyle(.secondary).listRowSeparator(.hidden)
+                .font(.subheadline).foregroundStyle(.secondary).listRowSeparator(.hidden).listRowBackground(Color.clear)
             if songs.isEmpty {
-                Text("No downloaded songs match.").foregroundStyle(.secondary).listRowSeparator(.hidden)
+                Text("No downloaded songs match.").foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 SongRow(song: song) { model.playback.playAll(songs: songs, from: Int32(index)) }
             }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
     }
 }

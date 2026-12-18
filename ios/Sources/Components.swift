@@ -126,7 +126,7 @@ struct SongRow: View {
                             .foregroundStyle(current ? Color.accentColor : Color.primary)
                         HStack(spacing: 4) {
                             if model.playback.isDownloading(song: song) {
-                                ProgressView().controlSize(.mini)
+                                OxideLoader(size: 14)
                             } else if model.library.isDownloaded(song: song) {
                                 Image(systemName: "arrow.down.circle.fill").font(.caption2)
                             }
@@ -263,7 +263,7 @@ struct DownloadButton: View {
         } label: {
             HStack(spacing: 8) {
                 if busy {
-                    ProgressView()
+                    OxideLoader(size: 16)
                     Text("Downloading \(saved) of \(songs.count) · Cancel")
                 } else if saved == songs.count {
                     Label("Downloaded", systemImage: "checkmark.circle.fill")
