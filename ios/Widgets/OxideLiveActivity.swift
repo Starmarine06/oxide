@@ -12,14 +12,10 @@ private let cream = Color(red: 1.0, green: 0.945, blue: 0.894)
 struct OxideLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: OxideActivityAttributes.self) { context in
-            VStack(spacing: 12) {
-                LiveHeader(state: context.state)
-                LiveWave(state: context.state)
-                LiveControls(state: context.state)
-            }
-            .padding(16)
-            .activityBackgroundTint(Color.black)
-            .activitySystemActionForegroundColor(cream)
+            // iOS insists on a lock screen look. This one is empty and clear, so only the island shows.
+            Color.clear
+                .frame(height: 1)
+                .activityBackgroundTint(Color.clear)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -82,18 +78,6 @@ private struct LiveText: View {
     }
 }
 
-@available(iOS 16.2, *)
-private struct LiveHeader: View {
-    let state: OxideActivityAttributes.ContentState
-
-    var body: some View {
-        HStack(spacing: 12) {
-            LiveCover(id: state.songID, side: 60, radius: 14)
-            LiveText(state: state)
-        }
-    }
-}
-
 /// The song as a wave, with the time gone on its left and the time left on its right.
 /// The coloured part is worked out by the app each time it sends news, so it needs no help from the system.
 @available(iOS 16.2, *)
@@ -105,9 +89,14 @@ private struct LiveWave: View {
     /// The same shape for the same song: a seed made from its id.
     private var heights: [CGFloat] {
         var seed = state.songID.unicodeScalars.reduce(UInt64(7)) { ($0 &* 31 &+ UInt64($1.value)) % 2_147_483_647 }
-        return (0..<Self.count).map { _ in
+        let step = Double(state.beat)
+        return (0..<Self.count).map { index in
             seed = (seed &* 48271) % 2_147_483_647
-            return 6 + CGFloat(seed % 17)
+            let base = 8 + CGFloat(seed % 15)
+            // Each bar rises and falls on its own rhythm; paused, they rest.
+            guard state.playing else { return base * 0.6 }
+            let bounce = 0.35 + 0.65 * abs(sin(step * 1.1 + Double(index) * 0.83 + Double(seed % 7)))
+            return max(4, base * CGFloat(bounce) * 1.25)
         }
     }
 

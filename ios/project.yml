@@ -25,6 +25,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [audio]
         NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
         CFBundleURLTypes:
           - CFBundleURLName: dev.oxide
             CFBundleURLSchemes: [oxide]

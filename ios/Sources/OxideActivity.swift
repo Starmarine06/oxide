@@ -15,6 +15,8 @@ struct OxideActivityAttributes: ActivityAttributes {
         /// Seconds into the song, for while it is paused.
         var position: Double
         var duration: Double
+        /// Counts up with each news item while a song plays; the wave moves with it.
+        var beat: Int = 0
 
         /// The stretch of time the song covers while it moves; the system draws its progress by itself.
         var span: ClosedRange<Date>? {
