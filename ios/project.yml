@@ -24,6 +24,7 @@ targets:
         # Lets the screens run at 120 Hz.
         CADisableMinimumFrameDurationOnPhone: true
         UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: dev.oxide
             CFBundleURLSchemes: [oxide]
@@ -53,6 +54,7 @@ targets:
       - Widgets
       - Sources/WidgetData.swift
       - Sources/WidgetIntents.swift
+      - Sources/OxideActivity.swift
     entitlements:
       path: OxideWidgets.entitlements
       properties:
