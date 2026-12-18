@@ -18,6 +18,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
+import com.auramusic.innertube.PoTokenProvider
 import com.auramusic.innertube.YouTube
 import com.auramusic.app.constants.AudioQuality
 import com.auramusic.app.constants.AudioQualityKey
@@ -60,10 +61,12 @@ constructor(
     val databaseProvider: DatabaseProvider,
     @DownloadCache val downloadCache: SimpleCache,
     @PlayerCache val playerCache: SimpleCache,
+    private val poTokenProvider: PoTokenProvider,
 ) {
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private class Resolved(val url: String, val expiresAtMs: Long, val headers: Map<String, String>)
+    private val songUrlCache = HashMap<String, Resolved>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -97,8 +100,8 @@ constructor(
                 return@Factory dataSpec
             }
 
-            songUrlCache[mediaId]?.takeIf { it.second < System.currentTimeMillis() }?.let {
-                return@Factory dataSpec.withUri(it.first.toUri())
+            songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
+                return@Factory dataSpec.withUri(it.url.toUri()).withRequestHeaders(it.headers)
             }
 
             val playbackData = runBlocking(Dispatchers.IO) {
@@ -106,7 +109,7 @@ constructor(
                     mediaId,
                     audioQuality = audioQuality,
                     connectivityManager = connectivityManager,
-                    poTokenProvider = null, // TODO: inject PoTokenProvider when available in DownloadUtil
+                    poTokenProvider = poTokenProvider,
                 )
             }.getOrThrow()
             val format = playbackData.format
@@ -154,8 +157,13 @@ constructor(
                 "${it}&range=0-${format.contentLength ?: 10000000}"
             }
 
-            songUrlCache[mediaId] = streamUrl to playbackData.streamExpiresInSeconds * 1000L
-            dataSpec.withUri(streamUrl.toUri())
+            // Guest clients (used when signed out) only serve the file with their own headers.
+            songUrlCache[mediaId] = Resolved(
+                streamUrl,
+                System.currentTimeMillis() + playbackData.streamExpiresInSeconds * 1000L - 5 * 60_000L,
+                playbackData.streamHeaders,
+            )
+            dataSpec.withUri(streamUrl.toUri()).withRequestHeaders(playbackData.streamHeaders)
         }
 
     val downloadNotificationHelper =

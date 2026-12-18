@@ -8,6 +8,10 @@ package com.auramusic.app.playback
 import android.app.Notification
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import com.auramusic.innertube.YouTube
 import androidx.media3.common.util.NotificationUtil
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.offline.Download
@@ -33,6 +37,15 @@ class ExoDownloadService : DownloadService(
     lateinit var downloadUtil: DownloadUtil
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // YouTube refuses signed-out requests for the audio, so a new download can only
+        // fail. Say so instead of queueing something that errors out later.
+        if (intent?.action == ADD_DOWNLOAD_ACTION && !YouTube.isLoggedIn()) {
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(applicationContext, R.string.sign_in_to_download, Toast.LENGTH_LONG).show()
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == REMOVE_ALL_PENDING_DOWNLOADS) {
             downloadManager.currentDownloads.forEach { download ->
                 downloadManager.removeDownload(download.request.id)
@@ -137,6 +150,7 @@ class ExoDownloadService : DownloadService(
         const val CHANNEL_ID = "download"
         const val NOTIFICATION_ID = 1
         const val JOB_ID = 1
+        private const val ADD_DOWNLOAD_ACTION = "androidx.media3.exoplayer.downloadService.action.ADD_DOWNLOAD"
         const val REMOVE_ALL_PENDING_DOWNLOADS = "REMOVE_ALL_PENDING_DOWNLOADS"
     }
 }
