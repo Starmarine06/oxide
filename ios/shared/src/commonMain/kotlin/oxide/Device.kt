@@ -18,6 +18,11 @@ interface Device {
     /** The file URL of a downloaded song, or null. */
     fun downloaded(id: String): String?
     fun deleteDownload(id: String)
+    /** The file URL of a song kept while listening, or null. The system may empty this folder. */
+    fun cached(id: String): String?
+    fun deleteCached(id: String)
+    /** Like [download], but into the cache. */
+    fun cache(id: String, url: String, userAgent: String, callback: DownloadCallback)
 }
 
 interface SignInCallback {

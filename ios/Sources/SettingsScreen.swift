@@ -21,6 +21,8 @@ struct SettingsScreen: View {
                 Section("Playback") { sleepTimer }
                 Section("On this iPhone") {
                     row("Downloaded songs", "\(model.library.data.downloads.count)")
+                    row("Cached songs", "\(model.library.cachedSongs().count)")
+                    Button("Clear Cache", role: .destructive) { model.library.clearCache() }
                     Button("Clear Listening History", role: .destructive) { model.library.clearHistory() }
                 }
                 Section("About") {

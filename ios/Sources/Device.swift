@@ -70,7 +70,35 @@ final class PhoneDevice: NSObject, Device {
         try? files.removeItem(at: song(id))
     }
 
+    /// Songs kept while listening. The system may empty this folder when space runs short.
+    private let cacheFolder: URL = {
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("songs")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
+    private func kept(_ id: String) -> URL {
+        cacheFolder.appendingPathComponent("\(id).m4a")
+    }
+
+    func cached(id: String) -> String? {
+        files.fileExists(atPath: kept(id).path) ? kept(id).absoluteString : nil
+    }
+
+    func deleteCached(id: String) {
+        try? files.removeItem(at: kept(id))
+    }
+
+    func cache(id: String, url: String, userAgent: String, callback: DownloadCallback) {
+        save(url: url, userAgent: userAgent, to: kept(id), callback: callback)
+    }
+
     func download(id: String, url: String, userAgent: String, callback: DownloadCallback) {
+        save(url: url, userAgent: userAgent, to: song(id), callback: callback)
+    }
+
+    private func save(url: String, userAgent: String, to destination: URL, callback: DownloadCallback) {
         guard let link = URL(string: url) else {
             callback.finished(error: "Bad download link")
             return
@@ -79,7 +107,6 @@ final class PhoneDevice: NSObject, Device {
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         // Without a range these links are served very slowly.
         request.setValue("bytes=0-", forHTTPHeaderField: "Range")
-        let destination = song(id)
         URLSession.shared.downloadTask(with: request) { [files] temporary, response, error in
             var failure = error?.localizedDescription
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0

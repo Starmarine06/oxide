@@ -12,6 +12,8 @@ data class Saved(
     val liked: List<Song> = emptyList(),
     val history: List<Song> = emptyList(),
     val downloads: List<Song> = emptyList(),
+    /** Songs kept while listening, the latest first. */
+    val cache: List<Song> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
     val queue: List<Song> = emptyList(),
     val index: Int = 0,
@@ -41,6 +43,14 @@ class Library internal constructor(private val device: Device) {
     fun isLiked(song: Song) = data.liked.any { it.id == song.id }
 
     fun isDownloaded(song: Song) = data.downloads.any { it.id == song.id }
+
+    /** The cached songs whose file is still there; the system may clear the folder. */
+    fun cachedSongs(): List<Song> = data.cache.filter { device.cached(it.id) != null }
+
+    fun clearCache() {
+        data.cache.forEach { device.deleteCached(it.id) }
+        update { copy(cache = emptyList()) }
+    }
 
     fun toggleLike(song: Song) = update {
         copy(liked = if (liked.any { it.id == song.id }) liked.filter { it.id != song.id } else listOf(song) + liked)

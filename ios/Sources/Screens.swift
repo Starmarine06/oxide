@@ -3,7 +3,7 @@ import SwiftUI
 
 enum Route: Hashable {
     case online(browseId: String, title: String)
-    case liked, history, downloads, playlists
+    case liked, history, downloads, cached, playlists
     case mine(key: String)
     case jam, devices
 }
@@ -344,6 +344,7 @@ struct LibraryScreen: View {
                 link("Playlists", "music.note.list", .playlists)
                 link("Favourite Songs", "star", .liked)
                 link("Downloaded", "arrow.down.circle", .downloads)
+                link("Cached", "internaldrive", .cached)
                 link("Recently Played", "clock", .history)
                 RecapRow()
             }
@@ -462,6 +463,7 @@ struct SongsScreen: View {
         case .liked: return "Favourite Songs"
         case .history: return "Recently Played"
         case .downloads: return "Downloaded"
+        case .cached: return "Cached"
         default: return playlist?.name ?? ""
         }
     }
@@ -471,6 +473,7 @@ struct SongsScreen: View {
         case .liked: return model.library.data.liked
         case .history: return model.library.data.history
         case .downloads: return model.library.data.downloads
+        case .cached: return model.library.cachedSongs()
         default: return playlist?.songs ?? []
         }
     }

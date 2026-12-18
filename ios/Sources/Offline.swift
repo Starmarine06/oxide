@@ -7,6 +7,8 @@ struct OfflineHome: View {
 
     var body: some View {
         let songs = model.library.data.downloads
+        // Songs heard while online are kept too, so they play here as well.
+        let cached = model.library.cachedSongs().filter { kept in !songs.contains { $0.id == kept.id } }
         List {
             VStack(spacing: 8) {
                 Image(systemName: "wifi.slash").font(.system(size: 38, weight: .semibold)).foregroundStyle(.secondary)
@@ -24,13 +26,21 @@ struct OfflineHome: View {
             .padding(.vertical, 12)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
-            if songs.isEmpty {
+            if songs.isEmpty && cached.isEmpty {
                 Text("No downloads yet. Download songs while you are online and they will play here.")
                     .foregroundStyle(.secondary).listRowSeparator(.hidden)
-            } else {
+            }
+            if !songs.isEmpty {
                 PlayButtons(songs: songs)
                 ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                     SongRow(song: song) { model.playback.playAll(songs: songs, from: Int32(index)) }
+                }
+            }
+            if !cached.isEmpty {
+                Text("Cached").font(.headline).listRowSeparator(.hidden).padding(.top, 8)
+                PlayButtons(songs: cached)
+                ForEach(Array(cached.enumerated()), id: \.offset) { index, song in
+                    SongRow(song: song) { model.playback.playAll(songs: cached, from: Int32(index)) }
                 }
             }
         }
@@ -45,13 +55,14 @@ struct OfflineSearch: View {
     let query: String
 
     var body: some View {
-        let all = model.library.data.downloads
+        let all = (model.library.data.downloads + model.library.cachedSongs())
+            .reduce(into: [Song]()) { list, song in if !list.contains(where: { $0.id == song.id }) { list.append(song) } }
         let wanted = query.trimmingCharacters(in: .whitespaces).lowercased()
         let songs = wanted.isEmpty ? all : all.filter {
             $0.title.lowercased().contains(wanted) || $0.artist.lowercased().contains(wanted)
         }
         List {
-            Label("Searching your downloads", systemImage: "wifi.slash")
+            Label("Searching your downloads and cache", systemImage: "wifi.slash")
                 .font(.subheadline).foregroundStyle(.secondary).listRowSeparator(.hidden)
             if songs.isEmpty {
                 Text("No downloaded songs match.").foregroundStyle(.secondary).listRowSeparator(.hidden)

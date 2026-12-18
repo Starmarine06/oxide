@@ -2,6 +2,7 @@ package oxide
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.serialization.Serializable
@@ -249,20 +250,37 @@ internal class YouTube(private val http: HttpClient = HttpClient(), private val 
 
     /** Direct AAC link (itag 140). AVPlayer cannot play the Opus/WebM formats. */
     suspend fun stream(videoId: String): Stream {
-        // Search normally supplies the visitor ID; fetch one if nothing has yet.
-        if (visitorData == null) post("search", WEB) { put("query", "music") }
         var reason: String? = null
-        for (client in listOf(VISIONOS, IPADOS)) {
-            val json = post("player", client) { put("videoId", videoId) }
-            val url = json.path("streamingData", "adaptiveFormats").array()
-                .firstOrNull { it.path("itag").string() == "140" }
-                .path("url").string()
-            if (url != null && playable(url, client.userAgent)) return Stream(url, client.userAgent)
-            reason = json.path("playabilityStatus", "reason").string() ?: reason
+        var failure: Exception? = null
+        // The second round starts from a new visitor ID: after a lost connection the old one
+        // is often refused, and only a restart used to get rid of it.
+        for (round in 1..2) {
+            // Search normally supplies the visitor ID; fetch one if nothing has yet.
+            if (visitorData == null) post("search", WEB) { put("query", "music") }
+            for (client in listOf(VISIONOS, IPADOS)) {
+                try {
+                    val json = post("player", client) { put("videoId", videoId) }
+                    val url = json.path("streamingData", "adaptiveFormats").array()
+                        .firstOrNull { it.path("itag").string() == "140" }
+                        .path("url").string()
+                    if (url != null && playable(url, client.userAgent)) return Stream(url, client.userAgent)
+                    reason = json.path("playabilityStatus", "reason").string() ?: reason
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // One client failing to answer must not stop the other being tried.
+                    failure = e
+                }
+            }
+            visitorData = null
         }
-        // A refusal can mean the visitor ID has gone stale; get a new one next time.
-        visitorData = null
+        if (reason == null && failure != null) throw failure
         error(reason ?: "No audio link")
+    }
+
+    /** Forgets what was learnt on a connection that has gone, so the next request starts clean. */
+    fun resetSession() {
+        visitorData = null
     }
 
     /** A playlist answers 200 whatever range is asked for. */

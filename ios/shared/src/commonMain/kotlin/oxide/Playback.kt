@@ -68,6 +68,11 @@ class Playback internal constructor(
     var offlineMode = false
 
     private var failedLoad = false
+    /** Automatic retries since the last thing that worked; the listener never has to ask. */
+    private var retries = 0
+    private var retryJob: Job? = null
+    private var cacheJob: Job? = null
+    private val caching = mutableSetOf<String>()
     private var lastPosition = -1.0
     private var stuckTicks = 0
 
@@ -110,7 +115,8 @@ class Playback internal constructor(
         radioJob = scope.launch {
             if (offlineMode) {
                 val heard = queue.map { it.id }.toSet()
-                val own = library.data.downloads.filter { it.id !in heard }.shuffled()
+                val own = (library.data.downloads + library.cachedSongs()).distinctBy { it.id }
+                    .filter { it.id !in heard }.shuffled()
                 if (own.isNotEmpty()) {
                     queue = queue + own
                     remember()
@@ -210,7 +216,10 @@ class Playback internal constructor(
         remember()
     }
 
-    fun select(target: Int) = open(target, 0.0)
+    fun select(target: Int) {
+        retries = 0
+        open(target, 0.0)
+    }
 
     /** Loads the current song again where it stopped. For when the connection came back. */
     fun refresh() {
@@ -220,14 +229,34 @@ class Playback internal constructor(
 
     /** The connection is back: carries on from where a failed or stalled song stopped. */
     fun recover() {
-        if (!loaded || current == null || loading) return
-        if (failedLoad || stuck) refresh() else if (playing) audio.play()
+        if (!loaded || current == null) return
+        // What was learnt on the old connection is no good on the new one, and a load that
+        // began on it may never finish.
+        youtube.resetSession()
+        retries = 0
+        if (loading || failedLoad || stuck) refresh() else if (playing) audio.play()
+    }
+
+    /** After a failure, loads the song again a few times, a little later each time. */
+    private fun retryLater() {
+        if (offlineMode || current == null || retries >= MAX_RETRIES) return
+        val wait = 1500L * (1 shl retries)
+        retries++
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(wait)
+            if (failedLoad && !loading) {
+                youtube.resetSession()
+                refresh()
+            }
+        }
     }
 
     private fun open(target: Int, from: Double) {
         val song = queue.getOrNull(target) ?: return
         advancedByItself = false
         failedLoad = false
+        retryJob?.cancel()
         stuckTicks = 0
         index = target
         position = from
@@ -241,10 +270,11 @@ class Playback internal constructor(
         loadJob?.cancel()
         loadJob = scope.launch {
             attempt {
-                val file = device.downloaded(song.id)
+                val file = device.downloaded(song.id) ?: device.cached(song.id)
                 if (file != null) {
                     // The queued copy may not know the length; the download record does.
-                    val seconds = library.data.downloads.find { it.id == song.id }?.duration ?: song.duration
+                    val seconds = (library.data.downloads + library.data.cache).find { it.id == song.id }?.duration
+                        ?: song.duration
                     audio.load(file, "", song.title, song.artist, song.artwork, seconds)
                     if (from > 0) audio.seek(from)
                     if (from == 0.0) library.played(song.copy(duration = seconds))
@@ -256,10 +286,12 @@ class Playback internal constructor(
                     audio.load(stream.url, stream.userAgent, song.title, song.artist, song.artwork, seconds)
                     if (from > 0) audio.seek(from)
                     if (from == 0.0) library.played(known)
+                    keepInCache(known, stream)
                 }
             }
             failedLoad = message != null
             loading = false
+            if (failedLoad) retryLater()
         }
     }
 
@@ -315,6 +347,11 @@ class Playback internal constructor(
 
     /** Saves songs one after another, skipping those already here or on the way. */
     fun downloadAll(songs: List<Song>) {
+        // YouTube refuses the audio to signed-out requests, so a download could only fail.
+        if (youtube.cookie == null) {
+            message = "Sign in to download"
+            return
+        }
         val wanted = songs.distinctBy { it.id }.filter { it.id !in downloading && device.downloaded(it.id) == null }
         if (wanted.isEmpty()) return
         downloading = downloading + wanted.map { it.id }
@@ -367,7 +404,9 @@ class Playback internal constructor(
 
     /** The song after this one; offline, the next one that is on the phone. */
     private fun nextIndex(): Int? {
-        val usable = { i: Int -> !offlineMode || device.downloaded(queue[i].id) != null }
+        val usable = { i: Int ->
+            !offlineMode || device.downloaded(queue[i].id) != null || device.cached(queue[i].id) != null
+        }
         (index + 1 until queue.size).firstOrNull(usable)?.let { return it }
         return if (repeatMode == Repeat.ALL) queue.indices.firstOrNull(usable) else null
     }
@@ -392,6 +431,12 @@ class Playback internal constructor(
         // While a song is loading the player is empty and has nothing to say about it.
         if (loading) return
         stuckTicks = if (playing && position == lastPosition) stuckTicks + 1 else 0
+        if (playing && position > lastPosition && lastPosition >= 0) retries = 0
+        // Sound that stopped moving is a stream that died; load it again by itself.
+        if (stuckTicks == STUCK_RETRY_TICKS && !failedLoad) {
+            failedLoad = true
+            retryLater()
+        }
         lastPosition = position
         this.position = position
         if (duration > 0) this.duration = duration
@@ -400,6 +445,39 @@ class Playback internal constructor(
     override fun onError(message: String) {
         failedLoad = true
         this.message = message
+        retryLater()
+    }
+
+    /**
+     * Saves the song being streamed, so it plays again with no connection. One at a time,
+     * and never what is already on the phone; the oldest go when there are too many.
+     */
+    private fun keepInCache(song: Song, stream: Stream) {
+        if (offlineMode || song.id in caching || device.downloaded(song.id) != null || device.cached(song.id) != null) return
+        caching.add(song.id)
+        val before = cacheJob
+        cacheJob = scope.launch {
+            before?.join()
+            val done = CompletableDeferred<String?>()
+            device.cache(song.id, stream.url, stream.userAgent, object : DownloadCallback {
+                override fun finished(error: String?) {
+                    done.complete(error)
+                }
+            })
+            if (done.await() == null) {
+                library.update { copy(cache = listOf(song) + cache.filter { it.id != song.id }) }
+                library.data.cache.drop(CACHE_LIMIT).forEach { device.deleteCached(it.id) }
+                library.update { copy(cache = cache.take(CACHE_LIMIT)) }
+            }
+            caching.remove(song.id)
+        }
+    }
+
+    private companion object {
+        const val MAX_RETRIES = 4
+        const val STUCK_RETRY_TICKS = 12
+        /** About 4 MB a song. */
+        const val CACHE_LIMIT = 150
     }
 
     private fun remember() = library.update { copy(queue = this@Playback.queue, index = this@Playback.index) }
