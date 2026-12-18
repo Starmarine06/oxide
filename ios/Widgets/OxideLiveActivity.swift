@@ -23,15 +23,15 @@ struct OxideLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    LiveCover(id: context.state.songID, side: 60, radius: 14)
+                    LiveCover(id: context.state.songID, side: 50, radius: 12)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     LiveText(state: context.state)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 10) {
+                    VStack(spacing: 6) {
                         LiveWave(state: context.state)
-                        LiveControls(state: context.state)
+                        LiveControls(state: context.state, compact: true)
                     }
                 }
             } compactLeading: {
@@ -94,64 +94,55 @@ private struct LiveHeader: View {
     }
 }
 
-/// The song as a wave. Its colour fills as the song plays, moved along by the system.
+/// The song as a wave, with the time gone on its left and the time left on its right.
+/// The coloured part is worked out by the app each time it sends news, so it needs no help from the system.
 @available(iOS 16.2, *)
 private struct LiveWave: View {
     let state: OxideActivityAttributes.ContentState
 
+    private static let count = 34
+
     /// The same shape for the same song: a seed made from its id.
     private var heights: [CGFloat] {
         var seed = state.songID.unicodeScalars.reduce(UInt64(7)) { ($0 &* 31 &+ UInt64($1.value)) % 2_147_483_647 }
-        return (0..<36).map { _ in
+        return (0..<Self.count).map { _ in
             seed = (seed &* 48271) % 2_147_483_647
-            return 6 + CGFloat(seed % 21)
+            return 6 + CGFloat(seed % 17)
         }
     }
 
-    private var bars: some View {
-        HStack(spacing: 3) {
-            ForEach(Array(heights.enumerated()), id: \.offset) { _, height in
-                Capsule().frame(width: 3, height: height)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 28)
-    }
-
-    @ViewBuilder private var progress: some View {
-        if let span = state.span {
-            ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-        } else {
-            let total = max(state.duration, 1)
-            ProgressView(value: min(max(state.position, 0), total), total: total)
-        }
+    private var played: Int {
+        let fraction = min(max(state.position / max(state.duration, 1), 0), 1)
+        return Int((fraction * Double(Self.count)).rounded(.down))
     }
 
     var body: some View {
-        VStack(spacing: 4) {
-            // The progress bar is stretched to the wave's height and seen only through the wave.
-            progress
-                .progressViewStyle(.linear)
-                .tint(orange)
-                .scaleEffect(x: 1, y: 7, anchor: .center)
-                .frame(height: 28)
-                .mask(bars)
-            HStack {
-                if let span = state.span {
-                    Text(timerInterval: span, pauseTime: nil, countsDown: false, showsHours: false)
-                        .frame(width: 46, alignment: .leading)
-                    Spacer()
-                    Text(timerInterval: span, pauseTime: nil, countsDown: true, showsHours: false)
-                        .frame(width: 52, alignment: .trailing)
-                } else {
-                    Text(clock(state.position)).frame(width: 46, alignment: .leading)
-                    Spacer()
-                    Text("-" + clock(max(state.duration - state.position, 0))).frame(width: 52, alignment: .trailing)
+        let reached = played
+        HStack(spacing: 8) {
+            time(remaining: false).frame(width: 38, alignment: .leading)
+            HStack(spacing: 3) {
+                ForEach(Array(heights.enumerated()), id: \.offset) { index, height in
+                    Capsule()
+                        .fill(index < reached ? orange : Color.white.opacity(0.38))
+                        .frame(width: 3, height: height)
                 }
             }
-            .font(.system(size: 11, weight: .medium))
-            .monospacedDigit()
-            .foregroundStyle(Color.white.opacity(0.6))
+            .frame(maxWidth: .infinity)
+            .frame(height: 22)
+            time(remaining: true).frame(width: 42, alignment: .trailing)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .monospacedDigit()
+        .foregroundStyle(Color.white.opacity(0.7))
+    }
+
+    /// The system keeps these ticking by itself while the song plays.
+    @ViewBuilder private func time(remaining: Bool) -> some View {
+        if let span = state.span {
+            Text(timerInterval: span, pauseTime: nil, countsDown: remaining, showsHours: false)
+        } else {
+            let left = max(state.duration - state.position, 0)
+            Text(remaining ? "-" + clock(left) : clock(state.position))
         }
     }
 
@@ -165,9 +156,11 @@ private struct LiveWave: View {
 @available(iOS 16.2, *)
 private struct LiveControls: View {
     let state: OxideActivityAttributes.ContentState
+    /// Smaller, for the island, which has little room.
+    var compact = false
 
     var body: some View {
-        HStack(spacing: 34) {
+        HStack(spacing: compact ? 30 : 34) {
             skip("previous", "backward.fill")
             toggle
             skip("next", "forward.fill")
@@ -177,16 +170,16 @@ private struct LiveControls: View {
 
     private func skip(_ action: String, _ symbol: String) -> some View {
         control(action) {
-            Image(systemName: symbol).font(.system(size: 22, weight: .bold)).foregroundStyle(Color.white).frame(width: 44, height: 44)
+            Image(systemName: symbol).font(.system(size: compact ? 18 : 22, weight: .bold)).foregroundStyle(Color.white).frame(width: compact ? 38 : 44, height: compact ? 34 : 44)
         }
     }
 
     private var toggle: some View {
         control("toggle") {
             Image(systemName: state.playing ? "pause.fill" : "play.fill")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: compact ? 17 : 20, weight: .bold))
                 .foregroundStyle(Color.black)
-                .frame(width: 46, height: 46)
+                .frame(width: compact ? 38 : 46, height: compact ? 38 : 46)
                 .background(Circle().fill(cream))
         }
     }
@@ -211,16 +204,10 @@ private struct LiveRing: View {
     var body: some View {
         ZStack {
             Circle().stroke(Color.white.opacity(0.2), lineWidth: size * 0.1)
-            if let span = state.span {
-                ProgressView(timerInterval: span, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                    .progressViewStyle(.circular)
-                    .tint(orange)
-            } else {
-                Circle()
-                    .trim(from: 0, to: min(max(state.position / max(state.duration, 1), 0), 1))
-                    .stroke(orange, style: StrokeStyle(lineWidth: size * 0.1, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
+            Circle()
+                .trim(from: 0, to: min(max(state.position / max(state.duration, 1), 0), 1))
+                .stroke(orange, style: StrokeStyle(lineWidth: size * 0.1, lineCap: .round))
+                .rotationEffect(.degrees(-90))
             HStack(spacing: size * 0.04) {
                 ForEach(0..<5, id: \.self) { bar in
                     Capsule().fill(cream).frame(width: size * 0.07, height: max(size * 0.07, size * 0.46 * shape[bar]))
