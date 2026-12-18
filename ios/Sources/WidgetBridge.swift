@@ -14,8 +14,6 @@ enum WidgetBridge {
         snapshot.position = position
         snapshot.duration = duration
         snapshot.started = Date().addingTimeInterval(-position)
-        // The island has its own idea of when news is due.
-        LiveActivityBridge.update(now: now, playing: snapshot.playing, position: position, duration: duration)
         if let last, last.now?.id == snapshot.now?.id, last.playing == snapshot.playing,
            abs((last.duration ?? 0) - duration) < 1 {
             // Same song in the same state, so only a seek or a stall matters.
@@ -25,6 +23,7 @@ enum WidgetBridge {
             if abs(drift) < 3 { return }
         }
         last = snapshot
+        LiveActivityBridge.update(now: now, playing: snapshot.playing, position: position, duration: duration)
         WidgetStore.save(snapshot)
         if let now { fetch([entry(now)]) }
         WidgetCenter.shared.reloadAllTimelines()

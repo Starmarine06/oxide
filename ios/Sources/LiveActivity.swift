@@ -19,8 +19,6 @@ private final class LiveSong {
     /// The song whose activity the listener swiped away: it stays gone until the next song.
     private var dismissedFor: String?
     private var lastSong: String?
-    private var lastState: OxideActivityAttributes.ContentState?
-    private var lastSent = Date.distantPast
 
     func update(now: Song?, playing: Bool, position: Double, duration: Double) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -43,14 +41,6 @@ private final class LiveSong {
             position: position,
             duration: duration > 0 ? duration : now.duration
         )
-        // While a song plays the ring and the wave only move when news arrives, so send some every few seconds.
-        if let last = lastState, last.songID == state.songID, last.playing == state.playing, activity != nil {
-            let drift = abs(last.started.timeIntervalSince(state.started))
-            let quiet = playing ? Date().timeIntervalSince(lastSent) < 8 && drift < 3 : abs(last.position - state.position) < 1
-            if quiet { return }
-        }
-        lastState = state
-        lastSent = Date()
         let content = ActivityContent(state: state, staleDate: nil)
         if let activity {
             Task { await activity.update(content) }
