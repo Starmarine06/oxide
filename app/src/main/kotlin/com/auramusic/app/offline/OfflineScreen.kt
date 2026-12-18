@@ -86,6 +86,8 @@ import com.auramusic.app.playback.queues.ListQueue
 import com.auramusic.app.ui.component.LocalMenuState
 import com.auramusic.app.ui.component.SongListItem
 import com.auramusic.app.ui.menu.SongMenu
+import com.auramusic.app.viewmodels.CachePlaylistViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,6 +110,8 @@ fun OfflineScreen(navController: NavController) {
 /** A song's place in a saved playlist or album. */
 data class OfflineMember(val groupId: String, val name: String, val songId: String)
 
+private const val CACHED_ID = "cached_songs"
+
 private data class Group(val id: String, val name: String, val songs: List<Song>)
 
 private fun groups(members: List<OfflineMember>, byId: Map<String, Song>) =
@@ -119,21 +123,38 @@ private fun groups(members: List<OfflineMember>, byId: Map<String, Song>) =
 /** The offline home, also shown in place of Home when the internet is gone. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun OfflineContent(navController: NavController, contentPadding: PaddingValues) {
+fun OfflineContent(
+    navController: NavController,
+    contentPadding: PaddingValues,
+    cacheModel: CachePlaylistViewModel = hiltViewModel(),
+) {
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
 
-    val all by remember { database.offlineSongs() }.collectAsState(initial = emptyList())
-    // 0 everything, 1 downloads, 2 imported
+    val saved by remember { database.offlineSongs() }.collectAsState(initial = emptyList())
+    // Songs kept by the player's cache while listening also play with no connection.
+    val cached by cacheModel.cachedSongs.collectAsState()
+    val all = remember(saved, cached) { saved + cached.filter { c -> saved.none { it.id == c.id } } }
+    val cachedIds = remember(cached) { cached.map { it.id }.toSet() }
+    // 0 everything, 1 downloads, 2 imported, 3 cached
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val playlistRows by remember { database.offlinePlaylists() }.collectAsState(initial = emptyList())
     val albumRows by remember { database.offlineAlbums() }.collectAsState(initial = emptyList())
     val recentIds by remember { database.offlineRecentIds() }.collectAsState(initial = emptyList())
     val byId = remember(all) { all.associateBy { it.id } }
-    val playlists = remember(playlistRows, byId) { groups(playlistRows, byId) }
+    val cachedName = stringResource(R.string.cached_playlist)
+    // The songs kept by listening get a card of their own, first on the shelf.
+    val cachedOnly = remember(cached, saved) {
+        val kept = saved.map { it.id }.toSet()
+        cached.filter { it.id !in kept }
+    }
+    val playlists = remember(playlistRows, byId, cachedOnly, cachedName) {
+        val own = groups(playlistRows, byId)
+        if (cachedOnly.isEmpty()) own else listOf(Group(CACHED_ID, cachedName, cachedOnly)) + own
+    }
     val albums = remember(albumRows, byId) { groups(albumRows, byId) }
     val recent = remember(recentIds, byId) { recentIds.mapNotNull { byId[it] } }
     val liked = remember(all) { all.filter { it.song.liked } }
@@ -148,7 +169,14 @@ fun OfflineContent(navController: NavController, contentPadding: PaddingValues) 
     val open = (playlists + albums).firstOrNull { it.id == openId }
     val songs = remember(all, open, filter, query, sort) {
         val base = (open?.songs ?: all)
-            .filter { filter == 0 || it.song.isLocal == (filter == 2) }
+            .filter {
+                when (filter) {
+                    1 -> !it.song.isLocal && it.song.isDownloaded
+                    2 -> it.song.isLocal
+                    3 -> it.id in cachedIds && !it.song.isDownloaded
+                    else -> true
+                }
+            }
             .filter { song ->
                 query.isBlank() || song.song.title.contains(query.trim(), ignoreCase = true) ||
                     song.artists.any { it.name.contains(query.trim(), ignoreCase = true) }
@@ -209,7 +237,7 @@ fun OfflineContent(navController: NavController, contentPadding: PaddingValues) 
                             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            listOf(R.string.offline_all, R.string.offline_downloads, R.string.offline_imported)
+                            listOf(R.string.offline_all, R.string.offline_downloads, R.string.offline_imported, R.string.cached_playlist)
                                 .forEachIndexed { index, label ->
                                     FilterChip(
                                         selected = filter == index,
