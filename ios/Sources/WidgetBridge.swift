@@ -23,7 +23,6 @@ enum WidgetBridge {
             if abs(drift) < 3 { return }
         }
         last = snapshot
-        LiveActivityBridge.update(now: now, playing: snapshot.playing, position: position, duration: duration)
         WidgetStore.save(snapshot)
         if let now { fetch([entry(now)]) }
         WidgetCenter.shared.reloadAllTimelines()

@@ -409,8 +409,5 @@ struct OxideWidgets: WidgetBundle {
     var body: some Widget {
         NowPlayingWidget()
         QuickPicksWidget()
-        if #available(iOS 16.2, *) {
-            OxideLiveActivity()
-        }
     }
 }
